@@ -64,7 +64,8 @@ async fn many_employees_report_at_once() -> anyhow::Result<()> {
             },
             () = tokio::time::sleep(Duration::from_millis(50)) => {
                 let asked = Instant::now();
-                let (status, _) = app.call(axum::http::Method::GET, "/api/v1/tickets/board", Some(&handler), json!({})).await?;
+                let path = "/api/v1/tickets/board";
+                let (status, _) = app.call(axum::http::Method::GET, path, Some(&handler), json!({})).await?;
                 anyhow::ensure!(status == 200);
                 boards.push(asked.elapsed());
             }

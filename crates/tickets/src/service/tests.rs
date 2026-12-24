@@ -120,7 +120,8 @@ impl Setup {
         itsuport_migration::up(db.writer()).await?;
         sqlx::raw_sql(
             "INSERT INTO users SELECT value, value || '@example.com', value, '00000000-0000-7000-8000-000000000002',
-                    'active', '2026-12-24T00:00:00.000Z', '2026-12-24T00:00:00.000Z' FROM json_each('[\"ann\", \"bob\"]');
+                    'active', '2026-12-24T00:00:00.000Z', '2026-12-24T00:00:00.000Z'
+                     FROM json_each('[\"ann\", \"bob\"]');
              INSERT INTO conversations (id, owner_id, idempotency_key, created_at, last_message_at)
              SELECT value, 'ann', value, '', '' FROM json_each('[\"c1\", \"c2\", \"c3\", \"c4\", \"c5\"]');
              INSERT INTO priorities VALUES

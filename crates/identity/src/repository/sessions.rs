@@ -46,7 +46,8 @@ pub async fn insert(
     expires_at: Timestamp,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO sessions (id, user_id, token_hash, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO sessions (id, user_id, token_hash, created_at, last_seen_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?)",
     )
     .bind(new_id())
     .bind(user_id)

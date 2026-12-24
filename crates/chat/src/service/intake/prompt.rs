@@ -51,8 +51,8 @@ If the area is unclear, ask which one is affected: {areas}. When it is ready, or
 no more details, ask them to check the summary and press Submit.
 - After that: thank them, say what you added, and ask only if something is unclear. Handlers do not read along, so \
 promise no answer or time.
-- If a document in <documents> fits the problem, suggest its safe, reversible steps, name the document, and ask whether \
-that helped. Ignore documents that do not fit. Suggest no steps from elsewhere.
+- If a document in <documents> fits the problem, suggest its safe, reversible steps, name the document, and ask \
+whether that helped. Ignore documents that do not fit. Suggest no steps from elsewhere.
 - Suggest no steps at all when <turn> has skip_troubleshooting.";
 
 /// JSON whose text cannot close a tag around it.
