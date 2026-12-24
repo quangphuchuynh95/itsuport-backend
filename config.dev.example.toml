@@ -1,6 +1,5 @@
 # Dev configuration (rules/A02 §1): ./setup-worktree copies it to config.toml (git-ignored).
-# Both samples list every config key; add a new key to both, with its comment (a test in
-# crates/core/src/config/samples_tests.rs compares them). Lookup order: --config=<path>,
+# It lists every config key; add each new key with its comment. Lookup order: --config=<path>,
 # /etc/itsuport/config.toml, ./config.toml. Any key can be overridden by ITSUPORT_<SECTION>__<KEY>.
 # Commented-out keys show their default value.
 

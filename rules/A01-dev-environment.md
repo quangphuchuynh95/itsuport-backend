@@ -7,7 +7,7 @@
 | Rust stable | `rust-toolchain.toml` (`rustfmt`, `clippy`) | build |
 | `cargo-nextest` | `cargo install --locked cargo-nextest` | test runner, `.config/nextest.toml` |
 | `cargo-deny` | `cargo install --locked cargo-deny` | licenses, advisories, sources |
-| Docker + Compose v2 | installed locally | dev S3 and mail, production images |
+| Docker + Compose v2 | installed locally | dev S3 and mail; never production |
 | `/usr/bin/time` | system | gate metrics |
 
 SQLite is compiled into the binary.

@@ -26,7 +26,6 @@ The [product plan](docs/product-plan.md) says what to build; the rules say how. 
 | [B05](rules/B05-websocket-protocol.md) | Intake WebSocket protocol |
 | [B06](rules/B06-tickets-and-taxonomy.md) | Ticket lifecycle, field locks, activity, taxonomy |
 | [B07](rules/B07-ai-and-knowledge.md) | AI providers, untrusted input, knowledge search |
-| [B08](rules/B08-deployment.md) | Compose, Caddy, releases, known risks |
 | [B09](rules/B09-sqlite.md) | Database access, transactions, migrations |
 
 A rule marked **Not built yet** is a decision to follow when the feature is written. Remove the mark in the change

@@ -5,8 +5,7 @@
 ### 1.1 The config file
 
 - The app loads the first of `--config=<path>`, `/etc/itsuport/config.toml` and `./config.toml`.
-- `config.dev.example.toml` and `config.server.example.toml` list every key with its comment. Add a new key to both;
-  a test fails when they differ.
+- `config.dev.example.toml` lists every key with its comment. Add each new key to it.
 - Unknown keys, missing required keys and invalid values stop the process with an error that names the key.
 - Users, roles and taxonomy live in the database, never in the config.
 

@@ -52,7 +52,6 @@ Out of scope: PostgreSQL, Redis, message brokers, a vector database, microservic
 | `tests/integration/` | Router integration tests, one binary; `common/` holds shared setup |
 | `typescript/` | Exported wire types, committed |
 | `knowledge/` | Approved documents for the AI ([B07 §4](B07-ai-and-knowledge.md#4-knowledge)) |
-| `deploy/`, `compose.yaml` | Deployment of the whole product ([B08](B08-deployment.md)) |
 | `docs/`, `playbooks/`, `manuals/`, `backlogs/` | Product plan, operating procedures, guides for client developers, ideas |
 
 ### 3.1 Layout of one module

@@ -1,6 +1,6 @@
 # Internal IT Issue Intake & Handling — Production Plan
 
-**Version:** 2.1  
+**Version:** 2.2  
 **Delivery:** One complete production-ready release  
 **Scope:** An internal system for reporting and handling issues. It is the system of record, not a customer-support platform.
 
@@ -54,7 +54,7 @@ There is exactly **one SPA**. It shows employee, handler, and admin screens acco
 | Attachments | Any S3-compatible object store (private bucket), proxied through the app |
 | Email | SMTP (for example, the `lettre` crate), used for invites and password resets only |
 | Reverse proxy and SPA serving | Caddy |
-| Deployment | Docker Compose |
+| Deployment | systemd service for the backend; Docker Compose for development services only |
 | AI integration | Provider abstraction for Ollama, the OpenAI API, and the Anthropic API |
 
 > The architecture is a modular monolith. A single Rust application contains the HTTP API, the WebSocket service, the agent, RBAC, ticket handling, and the embedded background workers. A single SPA contains all screens.
@@ -73,12 +73,7 @@ flowchart TD
     Axum <-->|AI inference| AI["Configured AI provider"]
 ```
 
-Required application containers:
-
-1. `caddy` serves the compiled SPA and terminates HTTPS.
-2. `app` runs the Rust service, API, WebSockets, and background workers. The SQLite database file lives on a persistent volume mounted into this container.
-
-In production, the S3-compatible store and the SMTP server are external services set in configuration. An Ollama service is optional when local AI inference is selected. The `app` container stays on an internal Compose network, and only Caddy exposes public ports.
+In production, Caddy serves the compiled SPA, terminates HTTPS and proxies to the backend, which runs as a single systemd service. Docker is used only for development services. The S3-compatible store and the SMTP server are external services set in configuration. An Ollama service is optional when local AI inference is selected.
 
 ### SQLite operating constraints
 
@@ -86,7 +81,7 @@ In production, the S3-compatible store and the SMTP server are external services
 - Enable `journal_mode=WAL`, `foreign_keys=ON`, `synchronous=NORMAL`, and a `busy_timeout`.
 - Serialize writes. Use a dedicated write connection (pool size 1), or open every write transaction with `BEGIN IMMEDIATE`. Reads use a separate pool.
 - Keep write transactions short. Never hold a transaction across a network call (AI, S3, or SMTP).
-- The database file must sit on a local persistent volume, not a network filesystem.
+- The database file must sit on a local disk, not a network filesystem.
 
 ## 3. Portal and roles in the UI
 
@@ -627,7 +622,7 @@ Reference: https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Che
 
 ## 13. Configuration and operations
 
-Configuration is a human-readable TOML file, with secrets supplied as environment variables (`ITSUPORT_<SECTION>__<KEY>`). The two `config.*.example.toml` files list the keys that exist today; the rest of this example is what later features will add. Taxonomy, users, and roles live in the database and are managed in the admin UI.
+Configuration is a human-readable TOML file, with secrets supplied as environment variables (`ITSUPORT_<SECTION>__<KEY>`). `config.dev.example.toml` lists the keys that exist today; the rest of this example is what later features will add. Taxonomy, users, and roles live in the database and are managed in the admin UI.
 
 ```toml
 [app]
@@ -698,25 +693,23 @@ Operational CLI commands (same Rust binary):
 
 ### Backup (deferred)
 
-Database and attachment backup and restore are **not part of this release**. Known risk: losing the SQLite volume loses all tickets, conversations, users, and history. Attachment durability depends on the chosen S3 provider. A later release should add continuous SQLite replication or scheduled snapshots to S3, plus restore tests.
+Database and attachment backup and restore are **not part of this release**. Known risk: losing the SQLite database loses all tickets, conversations, users, and history. Attachment durability depends on the chosen S3 provider. A later release should add continuous SQLite replication or scheduled snapshots to S3, plus restore tests.
 
 ## 14. Repository structure
 
 The product has two git repositories:
 
-- **`backend`**: the Rust service, plus everything shared by the product (this plan, `knowledge/`, `compose.yaml` and the Caddyfile). It is a Cargo workspace with one crate per module. See [its layout](../rules/A00-project-framework.md#3-folder-structure).
-- **`frontend`**: the Vite SPA. Its image is Caddy with the compiled files. It copies the TypeScript types that the backend generates and commits.
+- **`backend`**: the Rust service, plus everything shared by the product (this plan and `knowledge/`). It is a Cargo workspace with one crate per module. See [its layout](../rules/A00-project-framework.md#3-folder-structure).
+- **`frontend`**: the Vite SPA. It copies the TypeScript types that the backend generates and commits.
 
 Organize code by domain and avoid excessive abstraction.
 
 ## 15. Deployment and reliability
 
-Build the SPA and the Rust binary in multi-stage builds. Caddy serves the static Vite `dist/` output, so production needs no Node runtime. Caddy proxies HTTP and WebSocket requests to Axum.
+**Deferred.** How the product is built, installed and released is decided after development. Fixed so far: the backend is a systemd service, Docker is only for development, and production needs no Node runtime. The requirements are:
 
-The files are [`compose.yaml`](../compose.yaml), [`deploy/Caddyfile`](../deploy/Caddyfile) and, for development, [`docker-compose.dev.yaml`](../docker-compose.dev.yaml). Configure DNS and certificates for the actual deployment.
-
-- Persistent volumes: the SQLite database directory, approved knowledge content and config when required, and Caddy certificate state. Attachments live in S3.
-- Pin dependencies and container versions. Use a non-root application image, restart policies, health checks, and graceful shutdown, which drains workers and checkpoints WAL.
+- Persistent data: the SQLite database, the configuration, approved knowledge content, and Caddy certificate state. Attachments live in S3.
+- Pin dependencies and dev service versions. Run the backend as an unprivileged user with automatic restart, health checks, and graceful shutdown, which drains workers and checkpoints WAL.
 - Validate configuration and schema compatibility before accepting traffic.
 - Ship backward-compatible migrations.
 - Emit structured tracing logs, request correlation IDs, job counts, socket counts, AI latency, and SQLite busy/lock wait metrics. Restrict operational metrics to trusted access.
@@ -731,7 +724,7 @@ These are engineering workstreams within **one release**, not phased launches.
 
 | Workstream | Deliverables |
 | --- | --- |
-| Foundation | Repositories, typed configuration, SQLite + migrations, Rust service, Vite SPA, Caddy, Compose (prod + dev with local-s3) |
+| Foundation | Repositories, typed configuration, SQLite + migrations, Rust service, Vite SPA, dev Compose with local-s3 |
 | Identity & RBAC | OIDC with pending approval, local accounts with email invites and resets, sessions, permission catalog, roles, enforcement, bootstrap CLI |
 | Employee portal | New report with optional area pick, report history and detail, add info, resolve, reopen, responsive UI |
 | Handler workspace | Ticket list (filters, search, sort, pagination), kanban board, ticket detail with field editing, status transitions, activity history |
@@ -746,7 +739,7 @@ These are engineering workstreams within **one release**, not phased launches.
 
 - [ ] One SPA serves employee, handler, and admin screens, gated by permissions.
 - [ ] Vite builds static assets without SSR or a Node runtime server.
-- [ ] The backend is Rust/Axum on SQLite (WAL), deployed behind Caddy with Docker Compose as a single instance.
+- [ ] The backend is Rust/Axum on SQLite (WAL), deployed behind Caddy as a single systemd service.
 - [ ] An **RBAC matrix test** covers every HTTP route and WebSocket command against every permission: missing permission → 403, foreign ownership → 403/404.
 - [ ] Employees cannot read another employee's reports, attachments, or WebSocket updates.
 - [ ] A first OIDC login creates a pending user with no access. After admin approval with a role, access works.

@@ -10,4 +10,3 @@ Internal IT issue intake and handling: Rust, Axum and SQLite. The web app is the
 
 - [Product plan](docs/product-plan.md): what to build
 - [Project rules](RULES.md): how to build it
-- [Deployment](rules/B08-deployment.md)

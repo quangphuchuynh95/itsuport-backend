@@ -33,7 +33,7 @@ another payload is `idempotency_conflict`.
 ## 6. Limits
 
 **Not built yet.** Sign-in, forgot-password and invite-accept are throttled per account and per client address. The client
-address comes from forwarded headers only when the peer is Caddy.
+address comes from forwarded headers only when the peer is the trusted reverse proxy.
 
 ## 7. TypeScript types
 
