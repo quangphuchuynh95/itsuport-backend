@@ -1,7 +1,7 @@
 # B05 — WebSocket protocol
 
-**Not built yet.** The commands, events and examples are in the
-[product plan §7](../docs/product-plan.md#7-websocket-application-protocol). The code goes in `crates/chat`.
+The commands, events and examples are in the
+[product plan §7](../docs/product-plan.md#7-websocket-application-protocol). The code is in `crates/chat`.
 
 ## 1. Contract
 
@@ -20,7 +20,7 @@ the session ends. Every command declares its own permission.
 
 - Allocate `seq` from `conversations.latest_seq` in the write transaction that stores the change, the event, the command
   receipt and any job. `(conversation_id, seq)` is unique.
-- Broadcast only after the commit. An `ack` means committed, not that the AI has finished.
+- Wake the sockets only after the commit. An `ack` means committed, not that the AI has finished.
 - `message.delta` is transient and has no `seq`. The committed `message.created` replaces it.
 
 ## 4. Commands
@@ -30,8 +30,9 @@ the session ends. Every command declares its own permission.
 
 ## 5. Replay
 
-On `session.resume`, subscribe and buffer live events first, replay up to a captured committed `seq`, then drain the buffer
-in order without gaps or duplicates, and send `session.ready`.
+The hub only wakes sockets. A woken socket reads the committed events after the last `seq` it sent from the database, so none
+is missing, repeated or out of order. On `session.resume` it does the same from `last_seq`, then sends `session.ready`. Only
+deltas travel through the hub.
 
 ## 6. Limits
 

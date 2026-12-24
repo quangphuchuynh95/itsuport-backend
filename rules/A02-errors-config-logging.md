@@ -13,7 +13,7 @@
 
 - `ITSUPORT_<SECTION>__<KEY>` overrides any key: `server.port` ← `ITSUPORT_SERVER__PORT`.
 - First wins: process environment, `.env` in the working directory, the config file, the defaults in code.
-- Secrets (S3, SMTP and AI keys) come only from the environment.
+- Real secrets (S3, SMTP and AI keys) come only from the environment. The sample holds only the keys of the dev services.
 
 ### 1.3 Loading in code
 

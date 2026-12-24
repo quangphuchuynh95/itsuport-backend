@@ -1,7 +1,7 @@
 # B06 — Tickets and taxonomy
 
-**Not built yet.** Details: product plan [§4](../docs/product-plan.md#4-ai-assisted-intake-and-ticket-lifecycle),
-[§6](../docs/product-plan.md#6-taxonomy) and [§8](../docs/product-plan.md#8-ticket-handling). The code goes in
+Details: product plan [§4](../docs/product-plan.md#4-ai-assisted-intake-and-ticket-lifecycle),
+[§6](../docs/product-plan.md#6-taxonomy) and [§8](../docs/product-plan.md#8-ticket-handling). The code is in
 `crates/tickets` and `crates/taxonomy`.
 
 ## 1. Status

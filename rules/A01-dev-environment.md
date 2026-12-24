@@ -23,11 +23,12 @@ SQLite is compiled into the binary.
 ## 3. Dev services and ports
 
 `docker compose -f docker-compose.dev.yaml up -d --wait` starts the shared project `itsuport-dev`. Manage it from the
-main worktree. The app does not need it until attachments and mail are built.
+main worktree. The sample config uses it; `storage.driver = "local"` and `mail.driver = "log"` need no service.
 
 | Port | Service |
 |---|---|
 | 3520 | `app serve` |
+| 3521 | `/metrics`, when `server.metrics_port` is set |
 | 5173 | the frontend's dev server |
 | 55444 | S3 (`local-s3`), bucket `it-intake-attachments`, key `devkey`, secret `devsecret` |
 | 55445 / 55446 | Mailpit SMTP / inbox page |

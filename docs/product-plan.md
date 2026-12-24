@@ -240,7 +240,7 @@ AI classification is advisory. The backend validates taxonomy IDs (they must exi
 ### Enforcement
 
 - Every HTTP route and WebSocket command declares the permission it requires. Ownership checks apply on top of that: `report.view_own` covers only tickets whose `reporter_id` is the caller.
-- Permissions are resolved from the database on each request, through a short-lived cache invalidated on role or user change. A role change takes effect on the user's next request. Disabling a user revokes all of their sessions and closes their WebSockets.
+- Permissions are resolved from the database on each request. A role change takes effect on the user's next request. Disabling a user revokes all of their sessions and closes their WebSockets.
 - Never trust client-supplied user IDs, role IDs, or permission claims.
 - Admin actions (invite, role change, disable, role edit, taxonomy edit) are written to an audit log.
 
@@ -310,6 +310,7 @@ Rust serde types and the schemas generated from them are the source of truth. Ge
 | `session.resume` | `last_seq` | First command on each connection; 0 starts replay |
 | `message.send` | `text`, `attachment_ids[]` | Persist the employee message and queue AI processing (intake, or a details update after submission) |
 | `generation.cancel` | `generation_id` | Request cancellation of the active generation |
+| `generation.retry` | none | Let the AI answer again after a failed or cancelled generation |
 | `ticket.confirm` | `ticket_id`, `revision` | Confirm the generated summary; `collecting` → `open` |
 | `ticket.resolve` | `ticket_id`, `revision` | Reporter marks the issue resolved |
 | `ticket.reopen` | `ticket_id`, `revision` | Reporter reopens a `resolved` ticket; → `open` |
@@ -551,7 +552,7 @@ Use foreign keys, indexes, unique constraints, and SQL migrations embedded in th
 ### Attachments on S3-compatible storage
 
 - Any S3-compatible endpoint is supported, configured by endpoint, region, bucket, credentials, and a path-style toggle.
-- Uploads are **proxied through the app**. The app enforces size and type limits, sniffs magic bytes, computes a checksum, streams the object to the private bucket under a generated key (`attachments/<uuid>`), then records the metadata. Uploads that fail validation are rejected and never stored.
+- Uploads are **proxied through the app**. The app enforces size and type limits, sniffs magic bytes, computes a checksum, records the metadata as pending, and stores the object in the private bucket under a generated key (`attachments/<uuid>`). Uploads that fail validation are rejected and never stored.
 - Downloads are streamed through the app after an authorization check, with `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, and a restrictive CSP. The app never issues public or presigned URLs.
 - A maintenance job deletes orphaned objects: uploads never referenced in a message within a configured window, and objects past retention when a retention period is configured. By default everything is kept.
 - Development uses [`shyim/local-s3`](https://github.com/shyim/local-s3) (path-style addressing; see [the dev services](../rules/A01-dev-environment.md#3-dev-services-and-ports)). It is for development and CI only, not production.

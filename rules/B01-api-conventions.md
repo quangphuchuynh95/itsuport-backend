@@ -1,6 +1,6 @@
 # B01 — API conventions
 
-The endpoint list is in the [product plan §9](../docs/product-plan.md#9-http-api). Only the health routes exist today.
+The endpoint list is in the [product plan §9](../docs/product-plan.md#9-http-api).
 
 ## 1. Paths and methods
 
@@ -16,23 +16,23 @@ The endpoint list is in the [product plan §9](../docs/product-plan.md#9-http-ap
 
 ## 3. Lists
 
-**Not built yet.** Lists answer `{ "items": [...], "next_cursor": "..." | null }`. The cursor is an opaque keyset cursor
+Lists answer `{ "items": [...], "next_cursor": "..." | null }`. The cursor is an opaque keyset cursor
 over the sort key plus `id`. Filters and sort fields are whitelisted per endpoint; an unknown one is `invalid_payload`.
 Limits have a default and a maximum.
 
 ## 4. Revisions
 
-**Not built yet.** Every ticket write carries the `revision` the client saw. A stale one answers `409 conflict` and
+Every ticket write carries the `revision` the client saw. A stale one answers `409 conflict` and
 changes nothing ([B06 §2](B06-tickets-and-taxonomy.md#2-writes)).
 
 ## 5. Idempotency
 
-**Not built yet.** Creating a report takes an `Idempotency-Key` header. The same key and payload returns the first result;
+Creating a report takes an `Idempotency-Key` header. The same key and payload returns the first result;
 another payload is `idempotency_conflict`.
 
 ## 6. Limits
 
-**Not built yet.** Sign-in, forgot-password and invite-accept are throttled per account and per client address. The client
+Sign-in, forgot-password and invite-accept are throttled per account and per client address. The client
 address comes from forwarded headers only when the peer is the trusted reverse proxy.
 
 ## 7. TypeScript types

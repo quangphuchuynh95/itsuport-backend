@@ -1,7 +1,7 @@
 # B04 — Storage
 
-**Not built yet.** Details: [product plan §10](../docs/product-plan.md#attachments-on-s3-compatible-storage). The
-[`ObjectStorage` trait](A00-project-framework.md#21-third-party-services) goes in `crates/core`, attachments in `crates/attachments`.
+Details: [product plan §10](../docs/product-plan.md#attachments-on-s3-compatible-storage). The
+[`ObjectStorage` trait](A00-project-framework.md#21-third-party-services) is in `crates/core`, attachments are in `crates/attachments`.
 
 ## 1. Rules
 
@@ -13,8 +13,9 @@
 ## 2. Uploads
 
 1. Check that the caller owns the conversation and that its [chat is open](B05-websocket-protocol.md#7-chat-closing).
-2. Enforce the size limit while streaming, detect the type from the content and compute the checksum.
-3. Store the object, then record the row. A rejected file is never recorded, and its partial object is removed.
+2. Read the file up to the size limit, detect the type from the content and compute the checksum. PNG, JPEG, GIF, WebP and
+   UTF-8 text are accepted.
+3. Record the row as `pending`, store the object, then mark the row `stored`. The clean-up finds what a crash leaves behind.
 
 ## 3. Downloads
 

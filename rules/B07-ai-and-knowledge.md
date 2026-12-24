@@ -1,7 +1,7 @@
 # B07 — AI and knowledge
 
-**Not built yet.** Details: [product plan §11](../docs/product-plan.md#11-ai-and-knowledge-base). Provider clients go in
-`crates/integrations`, the intake agent in `crates/chat`, documents in `crates/knowledge`.
+Details: [product plan §11](../docs/product-plan.md#11-ai-and-knowledge-base). Provider clients are in
+`crates/integrations`, the intake agent in `crates/chat/src/service/intake`, documents in `crates/knowledge`.
 
 ## 1. Providers
 
@@ -24,7 +24,8 @@
 
 - Screenshots and text logs are sent unless `ai.send_attachments` is off.
 - Send only the context needed. Never send credentials, unrelated conversations or unnecessary personal data.
-- Reporting must work without the AI: a failed generation is recorded and can be retried, and the employee can still submit.
+- Reporting must work without the AI: the first message already creates the ticket, a failed generation is recorded, the
+  employee can retry it with `generation.retry`, and can submit without it. Nothing retries it automatically.
 
 ## 4. Knowledge
 
@@ -34,5 +35,7 @@
 - An answer based on a document names it.
 
 ## 5. Tests
+
+[The Claude playbook](../playbooks/claude-api.md) says how to try the real provider by hand.
 
 Use the `fake` provider for the agent and the SDK's mock client for the adapter. Tests never call a real provider.

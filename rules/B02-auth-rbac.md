@@ -1,8 +1,8 @@
 # B02 — Auth and RBAC
 
-**Not built yet.** Details: product plan [§5](../docs/product-plan.md#5-rbac-and-accounts) and
-[§12](../docs/product-plan.md#12-authentication-privacy-and-security). The code goes in `crates/identity`; the extractors
-and guards that every module uses go in `crates/core`.
+Details: product plan [§5](../docs/product-plan.md#5-rbac-and-accounts) and
+[§12](../docs/product-plan.md#12-authentication-privacy-and-security). The code is in `crates/identity`; the extractors
+and guards that every module uses are in `crates/core/src/auth`.
 
 ## 1. Accounts
 
@@ -20,7 +20,8 @@ and guards that every module uses go in `crates/core`.
 
 - Sessions are rows in SQLite. The cookie is `Secure`, `HttpOnly`, `SameSite=Lax`, with idle and absolute expiry.
 - Create a new session id at sign-in. Changing a password or disabling a user revokes the sessions and closes the sockets.
-- State-changing requests need CSRF protection; WebSocket upgrades check the Origin allow-list.
+- State-changing requests and WebSocket upgrades must carry an `Origin` of the allow-list (`app.public_url`,
+  `app.allowed_origins`); a missing one is refused.
 
 ## 4. Permissions
 
@@ -28,12 +29,14 @@ and guards that every module uses go in `crates/core`.
 - Each user has exactly one role. `Employee` and `Admin` are seeded.
 - `Admin` is protected: it cannot be deleted or reduced, and the last active admin cannot be demoted or disabled. Check
   this inside the write transaction.
-- Resolve permissions from the database, through a short cache that role and user changes invalidate.
+- Every request reads the session, the user state and the permissions with one query, without a cache. Sockets read them
+  again on `AccessChanged` and at each heartbeat.
+- Only an admin may give or change the `Admin` role, and nobody can grant a permission they lack.
 
 ## 5. Guards
 
-- Every route and WebSocket command declares its permission. A route without a guard is on an explicit public list that a
-  test checks.
+- Every route and WebSocket command declares its permission. `GuardedRouter` accepts no route without a guard;
+  `tests/integration/rbac.rs` checks every route and command against every permission.
 - `report.*` permissions also require ownership (`reporter_id` is the caller).
 - Never trust a user id, role or permission sent by the client.
 

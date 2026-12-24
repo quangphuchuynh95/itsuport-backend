@@ -45,3 +45,112 @@ path = "data/app.db"
 format = "pretty"
 # Levels, tracing EnvFilter syntax.
 # level = "info"
+
+[auth]
+# invite_ttl_hours = 72
+# reset_ttl_minutes = 60
+# A session ends after this long without a request, and at the latest after the absolute time.
+# session_idle_hours = 168
+# session_absolute_hours = 720
+
+[rate_limit]
+# At most `max` requests per window, counted in memory per account or address.
+# enabled = true
+# login = { max = 10, window_secs = 300 }
+# forgot_password = { max = 5, window_secs = 900 }
+# Accepting an invite and resetting a password.
+# token = { max = 20, window_secs = 300 }
+# report = { max = 20, window_secs = 3600 }
+# upload = { max = 60, window_secs = 600 }
+# message = { max = 20, window_secs = 60 }
+
+[jobs]
+# concurrency = 4
+# poll_interval_ms = 1000
+# A crashed worker's job is taken over after this.
+# lease_secs = 60
+# max_attempts = 5
+# backoff_base_secs = 3
+# backoff_max_secs = 900
+
+[mail]
+# `log` (writes mails to the log at level debug, the default) or `smtp`.
+driver = "smtp"
+# from = "IT Support <it-support@localhost>"
+
+[mail.smtp]
+# Required with driver = "smtp". This is Mailpit of docker-compose.dev.yaml, web page http://localhost:55446.
+host = "127.0.0.1"
+port = 55445
+# `starttls` (default), `tls`, or `none` for a local relay.
+encryption = "none"
+# username = ""
+# Better as ITSUPORT_MAIL__SMTP__PASSWORD.
+# password = ""
+# timeout_secs = 30
+
+[storage]
+# `local` (a folder, the default) or `s3`.
+driver = "s3"
+# local_dir = "data/objects"
+
+[storage.s3]
+# Required with driver = "s3". Any S3-compatible service; this is the one of docker-compose.dev.yaml.
+endpoint = "http://127.0.0.1:55444"
+region = "us-east-1"
+bucket = "it-intake-attachments"
+path_style = true
+access_key = "devkey"
+# Better as ITSUPORT_STORAGE__S3__SECRET_KEY.
+secret_key = "devsecret"
+# timeout_secs = 30
+
+[attachments]
+# max_upload_bytes = 10485760
+# Total of one conversation.
+# max_conversation_bytes = 104857600
+# An upload that no message uses is deleted after this.
+# orphan_retention_hours = 24
+
+[ai]
+# `fake` (canned answers, no network, the default) or `anthropic`, which needs ITSUPORT_AI__API_KEY
+# (playbooks/claude-api.md).
+# driver = "fake"
+# model = "claude-sonnet-5-6"
+# Another address of the same API, e.g. a gateway.
+# base_url = ""
+# timeout_secs = 120
+# max_output_tokens = 8000
+# `low`, `medium` or `high`.
+# effort = "medium"
+# Lets the provider answer with another model when its safety filter declines.
+# refusal_fallback = true
+# Whether screenshots and text logs are sent to the provider.
+# send_attachments = true
+# max_history_messages = 40
+# max_images = 4
+# max_attachment_text_bytes = 20000
+
+[knowledge]
+# Folder of `app knowledge import`.
+# directory = "knowledge"
+# Passages given to the AI in one turn.
+# max_passages = 3
+
+[tickets]
+# A report that is still collecting is submitted this long after its last message.
+# intake_idle_timeout_minutes = 30
+
+[chat]
+# A chat takes no more messages this long after its last one.
+# close_after_days = 30
+# heartbeat_secs = 30
+# idle_timeout_secs = 90
+# max_frame_bytes = 65536
+# max_message_chars = 8000
+# max_sockets_per_user = 10
+
+[retention]
+# Nothing is deleted unless these are set. Days after a ticket was closed:
+# attachments_days = 365
+# closed_reports_days = 730
