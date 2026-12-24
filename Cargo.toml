@@ -129,3 +129,10 @@ workspace = true
 # Faster builds: line tables are enough for backtraces.
 [profile.dev]
 debug = "line-tables-only"
+
+# Password hashing takes seconds without optimisation, which slows every test that signs in.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
