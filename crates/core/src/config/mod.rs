@@ -1,11 +1,23 @@
 //! Typed application config, loaded from a TOML file and env overrides (rules/A02 §1).
 
+mod ai;
+mod chat;
+mod sections;
+mod services;
+
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use figment::Figment;
 use figment::providers::{Env, Format, Toml};
 use serde::Deserialize;
+
+pub use ai::{AiConfig, AiDriver, AiEffort};
+pub use chat::{AttachmentsConfig, ChatConfig, KnowledgeConfig, RetentionConfig, TicketsConfig};
+pub use sections::{
+    AppInfoConfig, AuthConfig, DatabaseConfig, HttpConfig, JobsConfig, Limit, LogConfig, LogFormat, RateLimitConfig,
+    ServerConfig,
+};
+pub use services::{MailConfig, MailDriver, S3Config, SmtpConfig, SmtpEncryption, StorageConfig, StorageDriver};
 
 /// System-wide config file location.
 pub const SYSTEM_CONFIG_PATH: &str = "/etc/itsuport/config.toml";
@@ -27,6 +39,8 @@ pub enum ConfigError {
         #[source]
         source: Box<figment::Error>,
     },
+    #[error("invalid config: {0}")]
+    Inconsistent(String),
 }
 
 fn display_paths(paths: &[PathBuf]) -> String {
@@ -42,123 +56,36 @@ fn display_paths(paths: &[PathBuf]) -> String {
 #[serde(deny_unknown_fields)]
 pub struct AppConfig {
     #[serde(default)]
+    pub app: AppInfoConfig,
+    #[serde(default)]
     pub server: ServerConfig,
     #[serde(default)]
     pub http: HttpConfig,
     pub database: DatabaseConfig,
     #[serde(default)]
     pub log: LogConfig,
-}
-
-/// `[server]`: where `serve` listens and how it stops.
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
-#[serde(default, deny_unknown_fields)]
-pub struct ServerConfig {
-    pub host: String,
-    pub port: u16,
-    pub shutdown_grace_secs: u64,
-}
-
-impl Default for ServerConfig {
-    fn default() -> Self {
-        Self {
-            host: "127.0.0.1".to_owned(),
-            port: 3520,
-            shutdown_grace_secs: 30,
-        }
-    }
-}
-
-impl ServerConfig {
-    #[must_use]
-    pub fn shutdown_grace(&self) -> Duration {
-        Duration::from_secs(self.shutdown_grace_secs)
-    }
-}
-
-/// `[http]`: request limits.
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
-#[serde(default, deny_unknown_fields)]
-pub struct HttpConfig {
-    pub request_timeout_secs: u64,
-    pub body_limit_bytes: usize,
-}
-
-impl Default for HttpConfig {
-    fn default() -> Self {
-        Self {
-            request_timeout_secs: 30,
-            body_limit_bytes: 2 * 1024 * 1024,
-        }
-    }
-}
-
-impl HttpConfig {
-    #[must_use]
-    pub fn request_timeout(&self) -> Duration {
-        Duration::from_secs(self.request_timeout_secs)
-    }
-}
-
-/// `[database]`: the SQLite file and its pools (rules/B09).
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
-pub struct DatabaseConfig {
-    pub path: PathBuf,
-    #[serde(default = "default_busy_timeout_ms")]
-    pub busy_timeout_ms: u64,
-    #[serde(default = "default_max_read_connections")]
-    pub max_read_connections: u32,
-}
-
-fn default_busy_timeout_ms() -> u64 {
-    5000
-}
-
-fn default_max_read_connections() -> u32 {
-    8
-}
-
-impl DatabaseConfig {
-    /// The defaults for `path`.
-    #[must_use]
-    pub fn at(path: PathBuf) -> Self {
-        Self {
-            path,
-            busy_timeout_ms: default_busy_timeout_ms(),
-            max_read_connections: default_max_read_connections(),
-        }
-    }
-
-    #[must_use]
-    pub fn busy_timeout(&self) -> Duration {
-        Duration::from_millis(self.busy_timeout_ms)
-    }
-}
-
-/// `[log]`: output format and levels.
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
-#[serde(default, deny_unknown_fields)]
-pub struct LogConfig {
-    pub format: LogFormat,
-    /// `tracing_subscriber::EnvFilter` directives.
-    pub level: String,
-}
-
-impl Default for LogConfig {
-    fn default() -> Self {
-        Self {
-            format: LogFormat::Json,
-            level: "info".to_owned(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
-pub enum LogFormat {
-    Json,
-    Pretty,
+    #[serde(default)]
+    pub auth: AuthConfig,
+    #[serde(default)]
+    pub rate_limit: RateLimitConfig,
+    #[serde(default)]
+    pub jobs: JobsConfig,
+    #[serde(default)]
+    pub mail: MailConfig,
+    #[serde(default)]
+    pub storage: StorageConfig,
+    #[serde(default)]
+    pub attachments: AttachmentsConfig,
+    #[serde(default)]
+    pub ai: AiConfig,
+    #[serde(default)]
+    pub knowledge: KnowledgeConfig,
+    #[serde(default)]
+    pub tickets: TicketsConfig,
+    #[serde(default)]
+    pub chat: ChatConfig,
+    #[serde(default)]
+    pub retention: RetentionConfig,
 }
 
 impl AppConfig {
@@ -178,14 +105,53 @@ impl AppConfig {
     /// # Errors
     /// The file is not valid TOML, has unknown keys, or a required value is missing or invalid.
     pub fn from_file(file: &Path) -> Result<Self, ConfigError> {
-        Figment::new()
+        let config = Figment::new()
             .merge(Toml::file_exact(file))
             .merge(Env::prefixed(ENV_PREFIX).split("__"))
             .extract::<Self>()
             .map_err(|source| ConfigError::Invalid {
                 file: file.to_owned(),
                 source: Box::new(source),
-            })
+            })?;
+        config.validate()?;
+        Ok(config)
+    }
+
+    /// The defaults with the database at `path`.
+    #[must_use]
+    pub fn at(path: PathBuf) -> Self {
+        Self {
+            app: AppInfoConfig::default(),
+            server: ServerConfig::default(),
+            http: HttpConfig::default(),
+            database: DatabaseConfig::at(path),
+            log: LogConfig::default(),
+            auth: AuthConfig::default(),
+            rate_limit: RateLimitConfig::default(),
+            jobs: JobsConfig::default(),
+            mail: MailConfig::default(),
+            storage: StorageConfig::default(),
+            attachments: AttachmentsConfig::default(),
+            ai: AiConfig::default(),
+            knowledge: KnowledgeConfig::default(),
+            tickets: TicketsConfig::default(),
+            chat: ChatConfig::default(),
+            retention: RetentionConfig::default(),
+        }
+    }
+
+    /// The rules that span several keys.
+    fn validate(&self) -> Result<(), ConfigError> {
+        [
+            self.app.check(),
+            self.mail.check(),
+            self.storage.check(),
+            self.ai.check(),
+            self.chat.check(),
+        ]
+        .into_iter()
+        .collect::<Result<(), String>>()
+        .map_err(ConfigError::Inconsistent)
     }
 }
 
