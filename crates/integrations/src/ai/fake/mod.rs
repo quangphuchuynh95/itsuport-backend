@@ -59,17 +59,16 @@ impl FakeAi {
     }
 }
 
-/// The first text of each user turn, which is what the user wrote.
+/// What the user wrote. The app marks files and its own context.
 fn user_texts(prompt: &Prompt) -> Vec<&str> {
     prompt
         .turns
         .iter()
         .filter(|turn| turn.role == Role::User)
-        .filter_map(|turn| {
-            turn.parts.iter().find_map(|part| match part {
-                Part::Text(text) => Some(text.as_str()),
-                Part::Image { .. } => None,
-            })
+        .flat_map(|turn| &turn.parts)
+        .filter_map(|part| match part {
+            Part::Text(text) if !text.starts_with('<') && !text.starts_with("[Attached file") => Some(text.as_str()),
+            _ => None,
         })
         .collect()
 }
