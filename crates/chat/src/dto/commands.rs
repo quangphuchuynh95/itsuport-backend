@@ -31,7 +31,6 @@ pub struct TicketAction {
 pub enum ClientCommand {
     /// The first command of each connection. 0 replays everything.
     #[serde(rename = "session.resume")]
-    #[ts(type = "{ last_seq: number }")]
     SessionResume(SessionResume),
     #[serde(rename = "message.send")]
     MessageSend(MessageSend),

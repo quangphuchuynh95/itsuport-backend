@@ -180,6 +180,8 @@ reply_to?: string, } & ({ "type": "session.ready", "data": SessionReady } | { "t
 
 export type SessionReady = { conversation_id: string, latest_seq: number, };
 
+export type SessionResume = { last_seq: number, };
+
 /**
  * Accepts an invite or resets a password with the token of the mailed link.
  */
