@@ -17,7 +17,7 @@ use itsuport_taxonomy::TaxonomyServices;
 use crate::events::TicketChanged;
 
 pub use merge::TicketProposal;
-pub use write::NewTicket;
+pub use write::{NewTicket, ReporterAction};
 
 /// The state of the ticket routes and the public API of the module.
 ///

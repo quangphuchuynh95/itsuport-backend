@@ -14,7 +14,7 @@ use itsuport_core::typescript::TsExport;
 pub use dto::{Ticket, TicketContent, TicketStatus, TicketSummary, fit_text, limits};
 pub use events::TicketChanged;
 pub use permissions::PERMISSIONS;
-pub use service::{NewTicket, TicketProposal, TicketServices};
+pub use service::{NewTicket, ReporterAction, TicketProposal, TicketServices};
 
 #[must_use]
 pub fn routes(services: TicketServices) -> GuardedRouter<()> {

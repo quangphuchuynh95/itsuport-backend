@@ -23,6 +23,15 @@ pub struct NewTicket<'a> {
     pub description: String,
 }
 
+/// What reporters may do to the status of their own ticket.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReporterAction {
+    /// Submits a report that is still collecting.
+    Confirm,
+    Resolve,
+    Reopen,
+}
+
 pub(super) type Actor<'a> = (ActorKind, Option<&'a str>);
 
 pub(super) fn check_revision(row: &TicketRow, revision: i64) -> Result<(), AppError> {
@@ -163,25 +172,31 @@ impl TicketServices {
         self.store(tx, &before, after, actor, action).await
     }
 
-    /// A status change by the reporter: confirm, resolve or reopen.
+    /// A status change by the reporter.
     ///
     /// # Errors
-    /// `not_found` for someone else's ticket, `conflict` for a stale revision or a move that is not allowed.
-    pub async fn move_by_reporter(
+    /// `not_found` for someone else's ticket, `conflict` for a stale revision or a status it does not fit.
+    pub async fn act_as_reporter(
         &self,
         tx: &mut SqliteConnection,
         reporter_id: &str,
         ticket_id: &str,
         revision: i64,
-        to: TicketStatus,
+        action: ReporterAction,
     ) -> Result<Option<TicketChanged>, AppError> {
         let row = repository::find(&mut *tx, ticket_id).await?;
         let row = row
             .filter(|row| row.reporter_id == reporter_id)
             .ok_or(ErrorCode::NotFound)?;
         check_revision(&row, revision)?;
-        self.move_to(tx, row, to, (ActorKind::Reporter, Some(reporter_id)))
-            .await
+        let to = match (action, row.status) {
+            (ReporterAction::Confirm, TicketStatus::Collecting) | (ReporterAction::Reopen, TicketStatus::Resolved) => {
+                TicketStatus::Open
+            }
+            (ReporterAction::Resolve, _) => TicketStatus::Resolved,
+            _ => return Err(ErrorCode::Conflict.into()),
+        };
+        self.move_to(tx, row, to, (ActorKind::Reporter, Some(reporter_id))).await
     }
 
     /// Submits the report of an abandoned conversation. `None` when it is no longer collecting.

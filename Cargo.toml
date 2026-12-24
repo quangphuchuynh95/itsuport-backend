@@ -48,8 +48,11 @@ ts-rs = { version = "=12.0.1", features = ["no-serde-warnings"] }
 uuid = { version = "=1.29.3", features = ["v7"] }
 
 itsuport-attachments = { path = "crates/attachments" }
+itsuport-chat = { path = "crates/chat" }
 itsuport-core = { path = "crates/core" }
 itsuport-identity = { path = "crates/identity" }
+itsuport-integrations = { path = "crates/integrations" }
+itsuport-knowledge = { path = "crates/knowledge" }
 itsuport-migration = { path = "crates/migration" }
 itsuport-taxonomy = { path = "crates/taxonomy" }
 itsuport-tickets = { path = "crates/tickets" }

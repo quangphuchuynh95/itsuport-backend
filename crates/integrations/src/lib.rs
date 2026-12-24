@@ -1,1 +1,3 @@
-//! Third-party clients behind traits: AI providers and OIDC (rules/B02, rules/B07). Not built yet.
+//! Clients of third-party services that only some modules use, behind our own traits (rules/A00 §2.1).
+
+pub mod ai;

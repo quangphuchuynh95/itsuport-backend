@@ -6,6 +6,18 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+sha2.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+itsuport-core.workspace = true
+
+[dev-dependencies]
+anyhow.workspace = true
+rstest.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+itsuport-migration.workspace = true
 
 [lints]
 workspace = true
