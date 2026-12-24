@@ -110,6 +110,17 @@ impl Worker {
         Ok(())
     }
 
+    /// Enqueues every periodic job now.
+    ///
+    /// # Errors
+    /// The database fails.
+    pub async fn enqueue_schedule(&self) -> Result<(), AppError> {
+        for &(kind, _) in &self.registry.schedule {
+            self.enqueue_periodic(kind).await?;
+        }
+        Ok(())
+    }
+
     async fn housekeeping_loop(self: Arc<Self>) {
         let mut ticks = tokio::time::interval(HOUSEKEEPING);
         loop {

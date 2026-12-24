@@ -3,12 +3,28 @@
 # /etc/itsuport/config.toml, ./config.toml. Any key can be overridden by ITSUPORT_<SECTION>__<KEY>.
 # Commented-out keys show their default value.
 
+[app]
+# Origin of the web app, without a trailing slash: used in mails and as the allowed Origin.
+# public_url = "http://localhost:5173"
+# More origins that may send changes and open sockets.
+# allowed_origins = []
+# Shown to the AI.
+# organization_name = "IT"
+# Language tag of the tickets the AI writes.
+# ticket_language = "en"
+# IT gives IT-1001.
+# ticket_reference_prefix = "IT"
+
 [server]
 # Bind address and port of `app serve`.
 # host = "127.0.0.1"
 # port = 3520
 # Seconds in-flight requests may take to finish after SIGTERM.
 # shutdown_grace_secs = 30
+# Addresses of reverse proxies whose X-Forwarded-For is believed.
+# trusted_proxies = []
+# Port of /metrics on 127.0.0.1. Off when missing.
+# metrics_port = 3521
 
 [http]
 # Seconds before a request is answered with 408.

@@ -59,17 +59,17 @@ impl Names {
     }
 }
 
-impl TicketServices {
-    /// Handlers see every ticket and reporters their own. For anyone else it does not exist.
-    pub(super) fn check_visible(&self, caller: &CurrentUser, row: &TicketRow) -> Result<(), AppError> {
-        let own = row.reporter_id == caller.id && caller.can(REPORT_VIEW_OWN);
-        if own || caller.can(TICKET_VIEW_ALL) {
-            Ok(())
-        } else {
-            Err(ErrorCode::NotFound.into())
-        }
+/// Handlers see every ticket and reporters their own. For anyone else it does not exist.
+pub(super) fn check_visible(caller: &CurrentUser, row: &TicketRow) -> Result<(), AppError> {
+    let own = row.reporter_id == caller.id && caller.can(REPORT_VIEW_OWN);
+    if own || caller.can(TICKET_VIEW_ALL) {
+        Ok(())
+    } else {
+        Err(ErrorCode::NotFound.into())
     }
+}
 
+impl TicketServices {
     async fn names(&self, user_ids: BTreeSet<&str>) -> Result<Names, AppError> {
         let ids: Vec<&str> = user_ids.into_iter().collect();
         let users = self.identity.user_names(&ids).await?;
@@ -187,7 +187,7 @@ impl TicketServices {
         let row = repository::find(self.db.reader(), id)
             .await?
             .ok_or(ErrorCode::NotFound)?;
-        self.check_visible(caller, &row)?;
+        check_visible(caller, &row)?;
         self.view(row).await
     }
 
@@ -223,7 +223,7 @@ impl TicketServices {
         let row = repository::find(self.db.reader(), id)
             .await?
             .ok_or(ErrorCode::NotFound)?;
-        self.check_visible(caller, &row)?;
+        check_visible(caller, &row)?;
         let limit = page::limit(limit)?;
         let before = cursor.map(Cursor::decode).transpose()?.map(|cursor| cursor.id);
         let rows = activity::list(self.db.reader(), id, before.as_deref(), limit).await?;

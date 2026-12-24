@@ -43,7 +43,7 @@ CREATE TABLE generations (
     finished_at TEXT
 ) STRICT;
 
-CREATE INDEX generations_conversation_id ON generations (conversation_id, started_at);
+CREATE INDEX generations_conversation_id ON generations (conversation_id, id);
 CREATE UNIQUE INDEX generations_one_active ON generations (conversation_id) WHERE state = 'active';
 
 CREATE TABLE conversation_events (

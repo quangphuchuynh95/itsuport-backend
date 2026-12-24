@@ -20,7 +20,7 @@ impl TicketServices {
         revision: i64,
     ) -> Result<TicketRow, AppError> {
         let row = repository::find(tx, id).await?.ok_or(ErrorCode::NotFound)?;
-        self.check_visible(caller, &row)?;
+        super::read::check_visible(caller, &row)?;
         check_revision(&row, revision)?;
         Ok(row)
     }

@@ -11,7 +11,7 @@ mod service;
 use itsuport_core::auth::GuardedRouter;
 use itsuport_core::typescript::TsExport;
 
-pub use dto::{Ticket, TicketContent, TicketStatus, TicketSummary, fit_text, limits};
+pub use dto::{ResolutionOutcome, Ticket, TicketContent, TicketHeader, TicketStatus, TicketSummary, fit_text, limits};
 pub use events::TicketChanged;
 pub use permissions::PERMISSIONS;
 pub use service::{NewTicket, ReporterAction, TicketProposal, TicketServices};

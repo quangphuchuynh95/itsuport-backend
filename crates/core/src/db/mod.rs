@@ -88,7 +88,10 @@ impl Db {
     /// # Errors
     /// The write connection is not available.
     pub async fn begin_write(&self) -> Result<Transaction<'static, Sqlite>, sqlx::Error> {
-        self.writer.begin_with("BEGIN IMMEDIATE").await
+        let started = std::time::Instant::now();
+        let transaction = self.writer.begin_with("BEGIN IMMEDIATE").await;
+        metrics::histogram!("database_write_wait_seconds").record(started.elapsed());
+        transaction
     }
 
     /// Closes both pools; the last connection checkpoints the WAL.

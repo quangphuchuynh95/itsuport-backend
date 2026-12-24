@@ -65,6 +65,10 @@ missing_debug_implementations = "warn"
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 module_name_repetitions = "allow"
+# In a PATCH body an absent key and a null differ.
+option_option = "allow"
+# Extractors and adapters implement async traits without always waiting.
+unused_async_trait_impl = "allow"
 unwrap_used = "deny"
 expect_used = "warn"
 dbg_macro = "deny"
@@ -92,17 +96,31 @@ anyhow.workspace = true
 axum.workspace = true
 clap.workspace = true
 dotenvy.workspace = true
+metrics-exporter-prometheus.workspace = true
 serde.workspace = true
 tokio.workspace = true
+tokio-util.workspace = true
 tracing.workspace = true
 ts-rs.workspace = true
+itsuport-attachments.workspace = true
+itsuport-chat.workspace = true
 itsuport-core.workspace = true
+itsuport-identity.workspace = true
+itsuport-integrations.workspace = true
+itsuport-knowledge.workspace = true
 itsuport-migration.workspace = true
+itsuport-taxonomy.workspace = true
+itsuport-tickets.workspace = true
 
 [dev-dependencies]
+futures-util.workspace = true
 http-body-util.workspace = true
+rstest.workspace = true
 serde_json.workspace = true
+sqlx.workspace = true
 tempfile.workspace = true
+time.workspace = true
+tokio-tungstenite.workspace = true
 tower.workspace = true
 
 [lints]

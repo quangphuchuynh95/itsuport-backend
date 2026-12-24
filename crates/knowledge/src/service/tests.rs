@@ -38,7 +38,7 @@ async fn an_import_follows_the_folder() -> anyhow::Result<()> {
     assert_eq!((second.unchanged, second.removed), (1, vec!["printer.txt".to_owned()]));
     assert_eq!(knowledge.reindex().await?, 1);
     assert_eq!(knowledge.list().await?[0].title, "VPN guide");
-    assert!(knowledge.search("mã PIN", 3).await?.is_empty());
+    assert_eq!(knowledge.search("mã PIN", 3).await?, []);
     Ok(())
 }
 

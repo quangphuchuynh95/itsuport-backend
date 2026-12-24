@@ -90,7 +90,7 @@ fn the_ai_leaves_locked_fields_alone_but_may_append() {
     assert_eq!(content.impact, "new");
     assert_eq!(content.area_id, None, "no classification after submission");
     assert_eq!(content.attempted_solutions, list(&["restart", "reinstall"]));
-    assert!(content.missing_information.is_empty());
+    assert_eq!(content.missing_information, list(&[]));
 }
 
 #[derive(Debug, Default)]

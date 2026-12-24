@@ -20,6 +20,14 @@ pub struct TaxonomyServices {
     clock: Arc<dyn Clock>,
 }
 
+fn conflict_if(is_conflict: bool, error: sqlx::Error) -> AppError {
+    if is_conflict {
+        ErrorCode::Conflict.into()
+    } else {
+        error.into()
+    }
+}
+
 impl TaxonomyServices {
     #[must_use]
     pub fn new(db: Db, clock: Arc<dyn Clock>) -> Self {
@@ -121,10 +129,7 @@ impl TaxonomyServices {
         let now = self.clock.now();
         repository::save(&mut *tx, kind, &entry, now)
             .await
-            .map_err(|error| match is_unique_violation(&error) {
-                true => ErrorCode::Conflict.into(),
-                false => AppError::from(error),
-            })?;
+            .map_err(|error| conflict_if(is_unique_violation(&error), error))?;
         let audited = AuditEntry {
             actor_id: Some(&caller.id),
             action: "taxonomy.saved",
@@ -143,10 +148,7 @@ impl TaxonomyServices {
         }
         repository::delete(&mut tx, kind, id)
             .await
-            .map_err(|error| match is_foreign_key_violation(&error) {
-                true => ErrorCode::Conflict.into(),
-                false => AppError::from(error),
-            })?;
+            .map_err(|error| conflict_if(is_foreign_key_violation(&error), error))?;
         let audited = AuditEntry {
             actor_id: Some(&caller.id),
             action: "taxonomy.deleted",

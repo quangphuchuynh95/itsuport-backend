@@ -196,7 +196,8 @@ impl TicketServices {
             (ReporterAction::Resolve, _) => TicketStatus::Resolved,
             _ => return Err(ErrorCode::Conflict.into()),
         };
-        self.move_to(tx, row, to, (ActorKind::Reporter, Some(reporter_id))).await
+        self.move_to(tx, row, to, (ActorKind::Reporter, Some(reporter_id)))
+            .await
     }
 
     /// Submits the report of an abandoned conversation. `None` when it is no longer collecting.

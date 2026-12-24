@@ -6,6 +6,31 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+async-trait.workspace = true
+axum.workspace = true
+futures-util.workspace = true
+metrics.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+ts-rs.workspace = true
+uuid.workspace = true
+itsuport-attachments.workspace = true
+itsuport-core.workspace = true
+itsuport-identity.workspace = true
+itsuport-integrations.workspace = true
+itsuport-knowledge.workspace = true
+itsuport-taxonomy.workspace = true
+itsuport-tickets.workspace = true
+
+[dev-dependencies]
+anyhow.workspace = true
 
 [lints]
 workspace = true
