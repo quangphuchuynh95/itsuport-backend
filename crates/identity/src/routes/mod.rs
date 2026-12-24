@@ -17,7 +17,7 @@ pub fn routes() -> GuardedRouter<IdentityServices> {
     let read_roles = Guard::AnyOf(&[ROLE_MANAGE, USER_VIEW, USER_INVITE, USER_MANAGE]);
     GuardedRouter::new()
         .route(Method::GET, "/me", Guard::SignedIn, get(auth::me))
-        .route(Method::POST, "/auth/login", Guard::Public, post(auth::login))
+        .route(Method::POST, "/auth/local/login", Guard::Public, post(auth::login))
         .route(Method::POST, "/auth/logout", Guard::SignedIn, post(auth::logout))
         .route(
             Method::POST,

@@ -33,7 +33,7 @@ secrecy = { version = "=0.10.3", features = ["serde"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 sha2 = "=0.11.3"
-sqlx = { version = "=0.9.1", default-features = false, features = ["macros", "migrate", "runtime-tokio", "sqlite"] }
+sqlx = { version = "=0.9.1", default-features = false, features = ["json", "macros", "migrate", "runtime-tokio", "sqlite"] }
 tempfile = "=3.27.0"
 thiserror = "=2.0.21"
 time = { version = "=0.3.55", features = ["formatting", "macros", "parsing"] }
@@ -47,9 +47,12 @@ tracing-subscriber = { version = "=0.3.23", features = ["env-filter", "json"] }
 ts-rs = { version = "=12.0.1", features = ["no-serde-warnings"] }
 uuid = { version = "=1.29.3", features = ["v7"] }
 
+itsuport-attachments = { path = "crates/attachments" }
 itsuport-core = { path = "crates/core" }
 itsuport-identity = { path = "crates/identity" }
 itsuport-migration = { path = "crates/migration" }
+itsuport-taxonomy = { path = "crates/taxonomy" }
+itsuport-tickets = { path = "crates/tickets" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

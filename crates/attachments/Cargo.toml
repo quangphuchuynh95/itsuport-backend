@@ -6,6 +6,24 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+async-trait.workspace = true
+axum.workspace = true
+infer.workspace = true
+serde.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+time.workspace = true
+tracing.workspace = true
+ts-rs.workspace = true
+itsuport-core.workspace = true
+
+[dev-dependencies]
+anyhow.workspace = true
+futures-util.workspace = true
+rstest.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+itsuport-migration.workspace = true
 
 [lints]
 workspace = true

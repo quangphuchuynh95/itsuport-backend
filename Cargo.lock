@@ -1197,6 +1197,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "infer"
+version = "0.22.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4200d433cbd5178df7797c9c2e75b348b728e39631cf14520d1e2fc424201f4"
+
+[[package]]
 name = "inlinable_string"
 version = "0.1.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1223,6 +1229,24 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 [[package]]
 name = "itsuport-attachments"
 version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "futures-util",
+ "infer",
+ "itsuport-core",
+ "itsuport-migration",
+ "rstest",
+ "serde",
+ "sha2 0.11.3",
+ "sqlx",
+ "tempfile",
+ "time",
+ "tokio",
+ "tracing",
+ "ts-rs",
+]
 
 [[package]]
 name = "itsuport-backend"
@@ -1325,6 +1349,18 @@ dependencies = [
 [[package]]
 name = "itsuport-taxonomy"
 version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "itsuport-core",
+ "itsuport-migration",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "ts-rs",
+]
 
 [[package]]
 name = "itsuport-tickets"

@@ -70,7 +70,6 @@ pub struct User {
     pub state: UserState,
     /// The invite was not accepted yet.
     pub invite_pending: bool,
-    #[ts(type = "string")]
     pub created_at: Timestamp,
 }
 
