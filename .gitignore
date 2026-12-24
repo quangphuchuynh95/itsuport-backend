@@ -1,0 +1,9 @@
+/target
+/.cargo/config.toml
+/.no-parallel.lock
+.env
+.DS_Store
+# Local config (rules/A02 §1); copy config.dev.example.toml
+/config.toml
+# This checkout's SQLite database (rules/B09)
+/data/

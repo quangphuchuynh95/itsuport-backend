@@ -1,0 +1,6 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+# Product names written in prose, not code. `..` keeps clippy's defaults.
+doc-valid-idents = ["SQLite", "WebSocket", ".."]
+# Proxy for the 50-statement function limit (rules/A00 §4). Tests use clippy/tests/clippy.toml.
+too-many-lines-threshold = 65

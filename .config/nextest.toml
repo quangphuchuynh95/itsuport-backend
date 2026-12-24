@@ -1,0 +1,15 @@
+# Test runner settings (rules/A01 §5). Print only failures and the summary.
+# Plain `cargo nextest run` runs unit tests only; integration tests need `--profile integration` or `all`.
+[profile.default]
+status-level = "fail"
+final-status-level = "fail"
+default-filter = "not binary_id(itsuport-backend::integration)"
+
+[profile.unit]
+default-filter = "not binary_id(itsuport-backend::integration)"
+
+[profile.integration]
+default-filter = "binary_id(itsuport-backend::integration)"
+
+[profile.all]
+default-filter = "all()"

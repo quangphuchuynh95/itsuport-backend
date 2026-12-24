@@ -1,0 +1,35 @@
+# Local dev services (rules/A01 §3).
+#   docker compose -f docker-compose.dev.yaml up -d --wait
+name: itsuport-dev
+
+services:
+  s3:
+    # Dev and tests only, never production (rules/B04).
+    image: ghcr.io/shyim/local-s3:0.2.0
+    environment:
+      S3_ACCOUNT_DEV: "devkey:devsecret"
+      S3_BUCKETS: it-intake-attachments
+    volumes:
+      - s3-data:/data
+    ports:
+      - "127.0.0.1:55444:9000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:9000/_healthz || exit 1"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  mail:
+    # Catches every mail; read them at http://127.0.0.1:55446.
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:55445:1025"
+      - "127.0.0.1:55446:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  s3-data:
