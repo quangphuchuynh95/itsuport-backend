@@ -118,7 +118,7 @@ pub struct ServerFrame {
     pub v: u8,
     /// Position of a durable event in the conversation.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(type = "number")]
+    #[ts(optional, type = "number")]
     pub seq: Option<i64>,
     /// The `id` of the command this answers.
     #[serde(skip_serializing_if = "Option::is_none")]

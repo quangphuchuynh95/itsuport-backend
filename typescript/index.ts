@@ -172,7 +172,7 @@ export type ServerFrame = { v: 1,
 /**
  * Position of a durable event in the conversation.
  */
-seq: number, 
+seq?: number, 
 /**
  * The `id` of the command this answers.
  */
