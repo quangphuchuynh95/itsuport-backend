@@ -1,11 +1,13 @@
 use itsuport_core::clock::Timestamp;
 use itsuport_core::page::Cursor;
+use serde::Serialize;
 use sqlx::{FromRow, QueryBuilder, Sqlite, SqliteConnection, SqliteExecutor, SqlitePool};
+use ts_rs::TS;
 
 use crate::dto::{User, UserState};
 
 /// How other modules show a user.
-#[derive(Debug, Clone, FromRow)]
+#[derive(Debug, Clone, Serialize, TS, FromRow)]
 pub struct UserName {
     pub id: String,
     pub display_name: String,
