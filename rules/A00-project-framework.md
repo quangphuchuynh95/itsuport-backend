@@ -33,10 +33,30 @@ Out of scope: PostgreSQL, Redis, message brokers, a vector database, microservic
 - REST, WebSocket commands and jobs share the services. Services use domain types, never axum types.
 - A module calls the public service traits of the modules below it (§3.2). A module above reacts to a change
   below through an [event](B03-jobs-and-events.md#5-events), never by being called from below.
-- Third-party clients live behind traits: AI and OIDC in `crates/integrations`, mail and object storage in `crates/core`.
+- Every third-party service sits behind an abstraction (§2.1).
 - `src/state` is the composition root. Each module has a services struct (`TicketServices`, …) which is the state of its
   routes and jobs. Only the app crate names `AppState`.
 - Every endpoint declares its guard ([B02 §5](B02-auth-rbac.md#5-guards)).
+
+### 2.1 Third-party services
+
+**Every call to a third-party service goes through a trait we own, so that any compatible service can replace it.** SQLite is
+the only exception.
+
+| Service | Trait | Adapters |
+|---|---|---|
+| AI | `AiProvider` in `crates/integrations/src/ai` | `anthropic`, `fake` |
+| Object storage | `ObjectStorage` in `crates/core/src/storage` | `s3`, `local` |
+| Mail | `Mailer` in `crates/core/src/mail` | `smtp`, `log` |
+
+- Describe what the app needs, not what one vendor offers. Methods take and return our types.
+- Vendor SDK types, names, error texts and special cases stay inside the adapter. It maps each failure to our error type,
+  which says whether a retry can help.
+- The `driver` key of the service's config table picks the adapter. One `build()` function reads it; nothing else does.
+- Modules receive `Arc<dyn Trait>` from the composition root and never name an adapter.
+- Every trait has an adapter that needs no network, for tests and development.
+- All adapters of a trait pass the same contract tests.
+- A new service is a new adapter and a new `driver` value. If a module must change too, fix the trait first.
 
 ## 3. Folder structure
 
@@ -86,7 +106,7 @@ Packages are named `itsuport-<crate>`.
 |---|---|---|
 | `core` | §3 | nothing of the workspace |
 | `migration` | | nothing of the workspace |
-| `integrations` | AI and OIDC clients | core |
+| `integrations` | AI provider trait and adapters | core |
 | `identity` | users, sign-in, sessions, roles | |
 | `taxonomy` | areas, categories, priorities | |
 | `knowledge` | documents and search | |

@@ -6,17 +6,15 @@ and guards that every module uses go in `crates/core`.
 
 ## 1. Accounts
 
-- States are `pending`, `active` and `disabled`. Only `active` users have access.
-- A first OIDC sign-in creates a `pending` user. An admin approves it with a role, or rejects it (`disabled`).
-- OIDC users are keyed by `(issuer, subject)` and never linked to a local account by email.
-- Local users exist only by invite.
+- Accounts are local: an email and a password. They exist only by invite or `app users bootstrap-admin`.
+- States are `active` and `disabled`. Only `active` users have access. An invited user has no password until the invite is
+  accepted, so cannot sign in.
 
 ## 2. Credentials
 
 - Passwords are hashed with argon2id, outside any write transaction.
 - Invite and reset tokens are 256-bit random values, stored hashed, single-use and short-lived.
 - Forgot-password always answers `202`. Sign-in failures never say which part was wrong.
-- OIDC validates issuer, audience, nonce, state and PKCE.
 
 ## 3. Sessions
 
@@ -41,5 +39,5 @@ and guards that every module uses go in `crates/core`.
 
 ## 6. Audit
 
-Approvals, invites, role and state changes, role edits and taxonomy edits write an `audit_log` row in the same
+Invites, role and state changes, role edits and taxonomy edits write an `audit_log` row in the same
 transaction, without message bodies or secrets.

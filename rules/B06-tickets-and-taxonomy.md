@@ -41,4 +41,5 @@ A field edited by a handler is recorded in `ticket_field_locks`, and AI updates 
 
 - Areas, categories and priorities are managed by admins. A referenced entry can only be deactivated, never deleted.
 - New tickets and edits accept only active entries; existing tickets keep inactive ones.
-- Categories and priorities each have at most one default. Submitting falls back to it, so both must exist first.
+- Categories and priorities each have exactly one active default, seeded by the migration. Submitting falls back to it. The
+  default can be moved to another active entry, but not deactivated or deleted.

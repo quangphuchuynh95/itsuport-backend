@@ -5,9 +5,10 @@
 
 ## 1. Providers
 
-- One trait covers streamed text and structured extraction, with Ollama, OpenAI and Anthropic implementations. The config
-  picks one provider and model; model names are never hard-coded.
-- Read the provider's current documentation before writing or changing a client.
+- [`AiProvider`](A00-project-framework.md#21-third-party-services) covers streamed text and structured extraction. The
+  adapters are `anthropic`, through its official SDK, and `fake`. The config picks one driver and model.
+- One turn is two calls: `extract` proposes the ticket fields, then `stream_text` writes the reply.
+- Read the provider's current documentation before writing or changing an adapter.
 - Every call has a timeout, a token budget and a cancellation token, and runs in a job outside any transaction.
 
 ## 2. Trust
@@ -21,6 +22,7 @@
 
 ## 3. Privacy and failure
 
+- Screenshots and text logs are sent unless `ai.send_attachments` is off.
 - Send only the context needed. Never send credentials, unrelated conversations or unnecessary personal data.
 - Reporting must work without the AI: a failed generation is recorded and can be retried, and the employee can still submit.
 
@@ -33,4 +35,4 @@
 
 ## 5. Tests
 
-Use a fake provider for the agent and recorded HTTP shapes for the clients. Tests never call a real provider.
+Use the `fake` provider for the agent and the SDK's mock client for the adapter. Tests never call a real provider.

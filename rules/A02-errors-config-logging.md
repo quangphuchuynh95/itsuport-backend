@@ -13,7 +13,7 @@
 
 - `ITSUPORT_<SECTION>__<KEY>` overrides any key: `server.port` ← `ITSUPORT_SERVER__PORT`.
 - First wins: process environment, `.env` in the working directory, the config file, the defaults in code.
-- Secrets (S3, SMTP, OIDC, AI and session keys) come only from the environment.
+- Secrets (S3, SMTP and AI keys) come only from the environment.
 
 ### 1.3 Loading in code
 
@@ -38,6 +38,7 @@
 | `request_timeout` | 408 | |
 | `conflict` | 409 | stale `revision` or a state that forbids the change |
 | `idempotency_conflict` | 409 | an id reused with another payload |
+| `chat_closed` | 409 | the conversation no longer accepts messages or uploads |
 | `payload_too_large` | 413 | |
 | `rate_limited` | 429 | |
 | `temporarily_unavailable` | 503 | a dependency is down; retrying may help |

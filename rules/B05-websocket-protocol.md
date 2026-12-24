@@ -37,3 +37,10 @@ in order without gaps or duplicates, and send `session.ready`.
 
 Bound the frame size, sockets per user, input rate and outbound queue. Disconnect a slow client instead of buffering without
 limit; it can resume. Only one AI generation runs per conversation.
+
+## 7. Chat closing
+
+- A chat closes `chat.close_after_days` (30) after its last message. It stays readable.
+- `message.send` and uploads then fail with `chat_closed`. The backend decides from the clock on every write; `closes_at` in
+  the snapshot is only for display.
+- `ticket.resolve` and `ticket.reopen` still work. Reopening a ticket does not reopen its chat.
