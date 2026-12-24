@@ -24,7 +24,12 @@ allow = [
 ]
 confidence-threshold = 0.8
 # Per-crate exceptions (rules/A01 §8).
-exceptions = []
+exceptions = [
+  # Used by lettre (mail). Permissive, without even the notice that MIT asks for.
+  { crate = "quoted_printable", allow = ["0BSD"] },
+  # Used by rust-s3 through its credentials file parser. Public domain dedication.
+  { crate = "tiny-keccak", allow = ["CC0-1.0"] },
+]
 
 [licenses.private]
 ignore = true

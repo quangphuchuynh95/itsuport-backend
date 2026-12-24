@@ -10,19 +10,36 @@ publish = false
 license = "UNLICENSED"
 
 [workspace.dependencies]
+anthropic = { version = "=0.5.0", default-features = false, features = ["rustls"] }
 anyhow = "=1.0.105"
-axum = "=0.8.9"
+argon2 = "=0.6.0"
+async-stream = "=0.3.6"
+async-trait = "=0.1.92"
+axum = { version = "=0.8.9", features = ["multipart", "ws"] }
+base64 = "=0.23.1"
 clap = { version = "=4.6.10", features = ["derive", "env"] }
 dotenvy = "=0.15.7"
 figment = { version = "=0.10.19", features = ["toml", "env"] }
+futures-util = { version = "=0.3.34", default-features = false, features = ["sink", "std"] }
 http-body-util = "=0.1.3"
+infer = { version = "=0.22.0", default-features = false }
+lettre = { version = "=0.11.26", default-features = false, features = ["builder", "hostname", "smtp-transport", "tokio1-rustls-tls"] }
+metrics = "=0.25.1"
+metrics-exporter-prometheus = { version = "=0.19.0", default-features = false }
+rand = "=0.10.5"
 rstest = "=0.29.1"
+rust-s3 = { version = "=0.39.0", default-features = false, features = ["tokio-rustls-tls"] }
+secrecy = { version = "=0.10.3", features = ["serde"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
-sqlx = { version = "=0.9.1", default-features = false, features = ["macros", "migrate", "runtime-tokio", "sqlite"] }
+sha2 = "=0.11.3"
+sqlx = { version = "=0.9.1", default-features = false, features = ["json", "macros", "migrate", "runtime-tokio", "sqlite"] }
 tempfile = "=3.27.0"
 thiserror = "=2.0.21"
+time = { version = "=0.3.55", features = ["formatting", "macros", "parsing"] }
 tokio = { version = "=1.54.1", features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-tungstenite = "=0.29.0"
+tokio-util = { version = "=0.7.20", features = ["io", "rt"] }
 tower = { version = "=0.5.3", features = ["util"] }
 tower-http = { version = "=0.7.1", features = ["catch-panic", "request-id", "timeout", "trace"] }
 tracing = "=0.1.44"
@@ -30,8 +47,15 @@ tracing-subscriber = { version = "=0.3.23", features = ["env-filter", "json"] }
 ts-rs = { version = "=12.0.1", features = ["no-serde-warnings"] }
 uuid = { version = "=1.29.3", features = ["v7"] }
 
+itsuport-attachments = { path = "crates/attachments" }
+itsuport-chat = { path = "crates/chat" }
 itsuport-core = { path = "crates/core" }
+itsuport-identity = { path = "crates/identity" }
+itsuport-integrations = { path = "crates/integrations" }
+itsuport-knowledge = { path = "crates/knowledge" }
 itsuport-migration = { path = "crates/migration" }
+itsuport-taxonomy = { path = "crates/taxonomy" }
+itsuport-tickets = { path = "crates/tickets" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -41,6 +65,10 @@ missing_debug_implementations = "warn"
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 module_name_repetitions = "allow"
+# In a PATCH body an absent key and a null differ.
+option_option = "allow"
+# Extractors and adapters implement async traits without always waiting.
+unused_async_trait_impl = "allow"
 unwrap_used = "deny"
 expect_used = "warn"
 dbg_macro = "deny"
@@ -68,17 +96,31 @@ anyhow.workspace = true
 axum.workspace = true
 clap.workspace = true
 dotenvy.workspace = true
+metrics-exporter-prometheus.workspace = true
 serde.workspace = true
 tokio.workspace = true
+tokio-util.workspace = true
 tracing.workspace = true
 ts-rs.workspace = true
+itsuport-attachments.workspace = true
+itsuport-chat.workspace = true
 itsuport-core.workspace = true
+itsuport-identity.workspace = true
+itsuport-integrations.workspace = true
+itsuport-knowledge.workspace = true
 itsuport-migration.workspace = true
+itsuport-taxonomy.workspace = true
+itsuport-tickets.workspace = true
 
 [dev-dependencies]
+futures-util.workspace = true
 http-body-util.workspace = true
+rstest.workspace = true
 serde_json.workspace = true
+sqlx.workspace = true
 tempfile.workspace = true
+time.workspace = true
+tokio-tungstenite.workspace = true
 tower.workspace = true
 
 [lints]
@@ -87,3 +129,10 @@ workspace = true
 # Faster builds: line tables are enough for backtraces.
 [profile.dev]
 debug = "line-tables-only"
+
+# Password hashing takes seconds without optimisation, which slows every test that signs in.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3

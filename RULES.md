@@ -7,6 +7,8 @@
 - Make entry points easy to find. Avoid chains of thin wrappers, generated code (except the [TypeScript types](rules/B01-api-conventions.md#7-typescript-types)), snapshots, fixtures and inline data.
 - Keep logs short and searches targeted. Filter command output to the relevant lines.
 - Keep agent instructions short. Give each rule one home and link to it from related documents.
+- Put every third-party service except SQLite behind [our own abstraction](rules/A00-project-framework.md#21-third-party-services),
+  so that a compatible service can replace it.
 - Resolve unclear requirements before planning a change.
 
 ## Must-read documents

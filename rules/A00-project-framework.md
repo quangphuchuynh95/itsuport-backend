@@ -6,7 +6,7 @@ The [product plan](../docs/product-plan.md) defines the features.
 ## 1. Tech stack
 
 Rust stable, edition 2024. Every dependency is pinned once in the root `[workspace.dependencies]`; crates list
-only what they use. Libraries marked * are chosen but not added yet ([A01 §8](A01-dev-environment.md#8-dependencies)).
+only what they use ([A01 §8](A01-dev-environment.md#8-dependencies)).
 
 | Concern | Choice | Notes |
 |---|---|---|
@@ -17,12 +17,14 @@ only what they use. Libraries marked * are chosen but not added yet ([A01 §8](A
 | Errors | `thiserror` | `anyhow` only in `main.rs`, commands and tests |
 | Config | `figment` (TOML + env), `dotenvy` | [A02 §1](A02-errors-config-logging.md#1-configuration) |
 | Logging | `tracing`, `tracing-subscriber` | JSON in production, pretty in dev |
-| Passwords | argon2id * | [B02](B02-auth-rbac.md) |
-| Mail | `lettre` * | invites and password resets only |
-| Object storage | any S3-compatible store * | [B04](B04-storage.md) |
+| Passwords | argon2id | [B02](B02-auth-rbac.md) |
+| Mail | `lettre` | invites and password resets only |
+| Object storage | any S3-compatible store, `rust-s3` | [B04](B04-storage.md) |
+| AI | `anthropic` (official SDK) | [B07](B07-ai-and-knowledge.md) |
+| Metrics | `metrics`, `metrics-exporter-prometheus` | `/metrics` on `server.metrics_port`, loopback only |
 | Wire types | `ts-rs` | [B01 §7](B01-api-conventions.md#7-typescript-types) |
 | CLI | `clap` | §6 |
-| Testing | `cargo-nextest`, `rstest`, `tempfile`, `mockall` * | §5 |
+| Testing | `cargo-nextest`, `rstest`, `tempfile`, `tokio-tungstenite` | §5 |
 
 Out of scope: PostgreSQL, Redis, message brokers, a vector database, microservices and SSR.
 
@@ -33,10 +35,30 @@ Out of scope: PostgreSQL, Redis, message brokers, a vector database, microservic
 - REST, WebSocket commands and jobs share the services. Services use domain types, never axum types.
 - A module calls the public service traits of the modules below it (§3.2). A module above reacts to a change
   below through an [event](B03-jobs-and-events.md#5-events), never by being called from below.
-- Third-party clients live behind traits: AI and OIDC in `crates/integrations`, mail and object storage in `crates/core`.
+- Every third-party service sits behind an abstraction (§2.1).
 - `src/state` is the composition root. Each module has a services struct (`TicketServices`, …) which is the state of its
   routes and jobs. Only the app crate names `AppState`.
 - Every endpoint declares its guard ([B02 §5](B02-auth-rbac.md#5-guards)).
+
+### 2.1 Third-party services
+
+**Every call to a third-party service goes through a trait we own, so that any compatible service can replace it.** SQLite is
+the only exception.
+
+| Service | Trait | Adapters |
+|---|---|---|
+| AI | `AiProvider` in `crates/integrations/src/ai` | `anthropic`, `fake` |
+| Object storage | `ObjectStorage` in `crates/core/src/storage` | `s3`, `local` |
+| Mail | `Mailer` in `crates/core/src/mail` | `smtp`, `log` |
+
+- Describe what the app needs, not what one vendor offers. Methods take and return our types.
+- Vendor SDK types, names, error texts and special cases stay inside the adapter. It maps each failure to our error type,
+  which says whether a retry can help.
+- The `driver` key of the service's config table picks the adapter. One `build()` function reads it; nothing else does.
+- Modules receive `Arc<dyn Trait>` from the composition root and never name an adapter.
+- Every trait has an adapter that needs no network, for tests and development.
+- All adapters of a trait pass the same contract tests.
+- A new service is a new adapter and a new `driver` value. If a module must change too, fix the trait first.
 
 ## 3. Folder structure
 
@@ -44,7 +66,7 @@ Out of scope: PostgreSQL, Redis, message brokers, a vector database, microservic
 | --- | --- |
 | `src/main.rs`, `src/cli/`, `src/commands/` | CLI dispatch and command entry points |
 | `src/app/`, `src/state/`, `src/server/` | Router, health, composition root, listener |
-| `src/modules/mod.rs` | The registries: routes, wire types; later jobs, events and permissions |
+| `src/modules/mod.rs` | The registries: routes, wire types, jobs and permissions |
 | `crates/core/` | Cross-cutting code without business logic: config, database, errors, middleware, telemetry |
 | `crates/integrations/` | Third-party client traits and implementations |
 | `crates/migration/` | SQL migrations, embedded in the binary |
@@ -86,7 +108,7 @@ Packages are named `itsuport-<crate>`.
 |---|---|---|
 | `core` | §3 | nothing of the workspace |
 | `migration` | | nothing of the workspace |
-| `integrations` | AI and OIDC clients | core |
+| `integrations` | AI provider trait and adapters | core |
 | `identity` | users, sign-in, sessions, roles | |
 | `taxonomy` | areas, categories, priorities | |
 | `knowledge` | documents and search | |
@@ -120,7 +142,7 @@ Add unit tests for new or changed logic. Cover each rule, branch, error and boun
 
 | What | How |
 |---|---|
-| Services | unit; mocked repositories and clients, fake clock; happy and error paths |
+| Services | unit; a migrated temporary database, fake adapters and clock; happy and error paths |
 | Pure logic (transitions, field locks, sequences) | unit, `rstest` table cases |
 | Repositories | unit, a migrated SQLite file in a temp folder |
 | Endpoints and WebSocket commands | `tests/integration/` through `TestApp`: happy path, errors, each guard |
@@ -135,20 +157,23 @@ Add unit tests for new or changed logic. Cover each rule, branch, error and boun
 
 | Command | Purpose |
 |---|---|
-| `app serve` | HTTP server; later also the WebSocket and embedded workers. Refuses to start with pending migrations. |
+| `app serve` | HTTP server, WebSocket and embedded workers. Refuses to start with pending migrations. |
 | `app migrate` | applies pending migrations |
-| `app config check` | validates the config, the database and its migrations; later S3 and SMTP |
+| `app config check` | validates the config, the database, the file storage and the mail server; does not call the AI |
+| `app users bootstrap-admin --email <addr>` | creates the first admin; prints the link when mail is not configured |
+| `app jobs list [--state <state>]`, `app jobs retry <id>` | shows and requeues background jobs |
+| `app knowledge import\|reindex\|list` | manages the documents for the AI |
 | `app export-ts` | writes `typescript/index.ts`; needs no config |
 
-- The [product plan §13](../docs/product-plan.md#13-configuration-and-operations) lists the commands still to come.
-- `SIGTERM` stops accepting requests and gives running ones `server.shutdown_grace_secs`.
-- `GET /healthz` is liveness. `GET /readyz` checks the database and migrations; S3 joins it with attachments.
+- `SIGTERM` stops accepting requests, closes the sockets and gives running requests and jobs `server.shutdown_grace_secs`.
+- `GET /healthz` is liveness. `GET /readyz` checks the database, its migrations and the file storage.
 
 ## 7. Checklist: adding a module's first feature
 
 1. Add the crate to `[workspace.dependencies]` and to the root `[dependencies]`.
 2. Add its migration ([B09 §3](B09-sqlite.md#3-migrations)).
-3. Register its services in `src/state` and its routes, wire types, jobs, events and permissions in `src/modules/mod.rs`.
+3. Register its services and event subscribers in `src/state`, and its routes, wire types, jobs and permissions in
+   `src/modules/mod.rs`.
 4. Write the unit tests and `tests/integration/<module>.rs`, registered in `main.rs`.
 5. Export the TypeScript types.
 6. Update the rules it builds and remove their "Not built yet" marks.

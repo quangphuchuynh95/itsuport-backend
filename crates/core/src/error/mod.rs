@@ -17,6 +17,7 @@ pub enum ErrorCode {
     RequestTimeout,
     Conflict,
     IdempotencyConflict,
+    ChatClosed,
     PayloadTooLarge,
     RateLimited,
     TemporarilyUnavailable,
@@ -33,7 +34,7 @@ impl ErrorCode {
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             Self::RequestTimeout => StatusCode::REQUEST_TIMEOUT,
-            Self::Conflict | Self::IdempotencyConflict => StatusCode::CONFLICT,
+            Self::Conflict | Self::IdempotencyConflict | Self::ChatClosed => StatusCode::CONFLICT,
             Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::RateLimited => StatusCode::TOO_MANY_REQUESTS,
             Self::TemporarilyUnavailable => StatusCode::SERVICE_UNAVAILABLE,
@@ -53,6 +54,7 @@ impl ErrorCode {
             Self::RequestTimeout => "The request took too long",
             Self::Conflict => "The record has changed",
             Self::IdempotencyConflict => "The id was already used with another payload",
+            Self::ChatClosed => "The conversation no longer accepts messages",
             Self::PayloadTooLarge => "The request body is too large",
             Self::RateLimited => "Too many requests",
             Self::TemporarilyUnavailable => "Temporarily unavailable",
@@ -101,6 +103,9 @@ pub struct ErrorBody {
 pub enum AppError {
     #[error("{}", .0.message())]
     Code(ErrorCode),
+    /// `invalid_payload`, naming every invalid field.
+    #[error("invalid fields: {}", .0.join(", "))]
+    InvalidFields(Vec<String>),
     /// A bug or an unexpected failure. The source is logged, never sent.
     #[error("internal error: {0}")]
     Internal(#[source] Box<dyn std::error::Error + Send + Sync>),
@@ -111,10 +116,16 @@ impl AppError {
         Self::Internal(source.into())
     }
 
+    /// `invalid_payload` for one field.
+    pub fn field(name: impl Into<String>) -> Self {
+        Self::InvalidFields(vec![name.into()])
+    }
+
     #[must_use]
     pub fn code(&self) -> ErrorCode {
         match self {
             Self::Code(code) => *code,
+            Self::InvalidFields(_) => ErrorCode::InvalidPayload,
             Self::Internal(_) => ErrorCode::InternalError,
         }
     }
@@ -122,13 +133,16 @@ impl AppError {
     #[must_use]
     pub fn body(&self) -> ErrorBody {
         let code = self.code();
-        ErrorBody {
-            errors: vec![ErrorEntry {
-                code,
-                field: None,
-                message: code.message().to_owned(),
-            }],
-        }
+        let entry = |field: Option<String>| ErrorEntry {
+            code,
+            field,
+            message: code.message().to_owned(),
+        };
+        let errors = match self {
+            Self::InvalidFields(fields) => fields.iter().cloned().map(Some).map(entry).collect(),
+            _ => vec![entry(None)],
+        };
+        ErrorBody { errors }
     }
 }
 

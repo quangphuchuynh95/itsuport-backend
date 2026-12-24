@@ -1,7 +1,7 @@
 # B06 — Tickets and taxonomy
 
-**Not built yet.** Details: product plan [§4](../docs/product-plan.md#4-ai-assisted-intake-and-ticket-lifecycle),
-[§6](../docs/product-plan.md#6-taxonomy) and [§8](../docs/product-plan.md#8-ticket-handling). The code goes in
+Details: product plan [§4](../docs/product-plan.md#4-ai-assisted-intake-and-ticket-lifecycle),
+[§6](../docs/product-plan.md#6-taxonomy) and [§8](../docs/product-plan.md#8-ticket-handling). The code is in
 `crates/tickets` and `crates/taxonomy`.
 
 ## 1. Status
@@ -41,4 +41,5 @@ A field edited by a handler is recorded in `ticket_field_locks`, and AI updates 
 
 - Areas, categories and priorities are managed by admins. A referenced entry can only be deactivated, never deleted.
 - New tickets and edits accept only active entries; existing tickets keep inactive ones.
-- Categories and priorities each have at most one default. Submitting falls back to it, so both must exist first.
+- Categories and priorities each have exactly one active default, seeded by the migration. Submitting falls back to it. The
+  default can be moved to another active entry, but not deactivated or deleted.

@@ -1,0 +1,101 @@
+//! What the AI is asked to extract, and its conversion into a ticket proposal.
+
+use itsuport_taxonomy::TaxonomyEntry;
+use itsuport_tickets::{TicketContent, TicketProposal};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+/// The active entries the AI may choose from.
+#[derive(Debug, Clone, Default)]
+pub struct Choices {
+    pub areas: Vec<TaxonomyEntry>,
+    pub categories: Vec<TaxonomyEntry>,
+    pub priorities: Vec<TaxonomyEntry>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Extraction {
+    pub title: String,
+    pub description: String,
+    pub area_id: Option<String>,
+    pub category_id: Option<String>,
+    pub priority_id: Option<String>,
+    pub impact: String,
+    pub environment: Option<String>,
+    pub reproduction_steps: Vec<String>,
+    pub expected_behavior: Option<String>,
+    pub actual_behavior: Option<String>,
+    pub error_details: Option<String>,
+    pub attempted_solutions: Vec<String>,
+    pub missing_information: Vec<String>,
+    /// Facts of the newest message that the current description lacks.
+    pub new_facts: Option<String>,
+    pub wants_human: bool,
+    pub ready_to_submit: bool,
+}
+
+fn one_of(entries: &[TaxonomyEntry]) -> Value {
+    if entries.is_empty() {
+        return json!({ "type": "null" });
+    }
+    let mut ids: Vec<Value> = entries.iter().map(|entry| json!(entry.id)).collect();
+    ids.push(Value::Null);
+    json!({ "type": ["string", "null"], "enum": ids })
+}
+
+/// The JSON schema of [`Extraction`]. Every key is required; what is unknown is null or empty.
+pub fn schema(choices: &Choices) -> Value {
+    let text = json!({ "type": "string" });
+    let optional = json!({ "type": ["string", "null"] });
+    let list = json!({ "type": "array", "items": { "type": "string" } });
+    let flag = json!({ "type": "boolean" });
+    let properties = json!({
+        "title": text,
+        "description": text,
+        "area_id": one_of(&choices.areas),
+        "category_id": one_of(&choices.categories),
+        "priority_id": one_of(&choices.priorities),
+        "impact": text,
+        "environment": optional,
+        "reproduction_steps": list,
+        "expected_behavior": optional,
+        "actual_behavior": optional,
+        "error_details": optional,
+        "attempted_solutions": list,
+        "missing_information": list,
+        "new_facts": optional,
+        "wants_human": flag,
+        "ready_to_submit": flag,
+    });
+    let required: Vec<&String> = properties.as_object().into_iter().flat_map(|map| map.keys()).collect();
+    json!({
+        "type": "object",
+        "required": required,
+        "additionalProperties": false,
+        "properties": properties,
+    })
+}
+
+impl From<Extraction> for TicketProposal {
+    fn from(extraction: Extraction) -> Self {
+        Self {
+            content: TicketContent {
+                title: extraction.title,
+                description: extraction.description,
+                area_id: extraction.area_id,
+                category_id: extraction.category_id,
+                priority_id: extraction.priority_id,
+                impact: extraction.impact,
+                environment: extraction.environment,
+                reproduction_steps: extraction.reproduction_steps,
+                expected_behavior: extraction.expected_behavior,
+                actual_behavior: extraction.actual_behavior,
+                error_details: extraction.error_details,
+                attempted_solutions: extraction.attempted_solutions,
+                missing_information: extraction.missing_information,
+            },
+            new_facts: extraction.new_facts,
+        }
+    }
+}

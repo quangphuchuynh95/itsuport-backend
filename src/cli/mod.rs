@@ -27,6 +27,21 @@ pub enum Command {
         #[command(subcommand)]
         action: ConfigAction,
     },
+    /// Inspect and retry background jobs.
+    Jobs {
+        #[command(subcommand)]
+        action: JobsAction,
+    },
+    /// Manage accounts.
+    Users {
+        #[command(subcommand)]
+        action: UsersAction,
+    },
+    /// Manage the documents that the AI may quote.
+    Knowledge {
+        #[command(subcommand)]
+        action: KnowledgeAction,
+    },
     /// Write the TypeScript wire types. Needs no config or database.
     ExportTs {
         /// The folder to write `index.ts` into.
@@ -37,8 +52,41 @@ pub enum Command {
 
 #[derive(Debug, Subcommand, PartialEq, Eq)]
 pub enum ConfigAction {
-    /// Validate the config and check that the database opens and is migrated.
+    /// Validate the config and check the database, the file storage and the mail server.
     Check,
+}
+
+#[derive(Debug, Subcommand, PartialEq, Eq)]
+pub enum JobsAction {
+    /// Count the jobs by state and list those of one state.
+    List {
+        #[arg(long, default_value = "failed", value_parser = ["queued", "running", "done", "failed"])]
+        state: String,
+    },
+    /// Queue a failed job again.
+    Retry { id: String },
+}
+
+#[derive(Debug, Subcommand, PartialEq, Eq)]
+pub enum UsersAction {
+    /// Create the first admin and send the invite, or print its link when mail is not configured.
+    BootstrapAdmin {
+        #[arg(long)]
+        email: String,
+    },
+}
+
+#[derive(Debug, Subcommand, PartialEq, Eq)]
+pub enum KnowledgeAction {
+    /// Make the database match the folder.
+    Import {
+        /// Instead of `knowledge.directory`.
+        #[arg(long, value_name = "DIR")]
+        directory: Option<PathBuf>,
+    },
+    /// Split and index the stored documents again.
+    Reindex,
+    List,
 }
 
 #[cfg(test)]

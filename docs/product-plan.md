@@ -1,6 +1,6 @@
 # Internal IT Issue Intake & Handling — Production Plan
 
-**Version:** 2.2  
+**Version:** 3.0<br>
 **Delivery:** One complete production-ready release  
 **Scope:** An internal system for reporting and handling issues. It is the system of record, not a customer-support platform.
 
@@ -29,6 +29,7 @@ Tickets, conversations, and handling history are stored in the application's own
 
 - Integrations with external ticket systems such as Google Sheets, Lark Base, or Jira, including sync jobs.
 - Handler-to-employee messaging, AI follow-ups after intake, and status-change notifications to employees.
+- Single sign-on (OIDC) and self-registration. Accounts are local and invite-only.
 - Email notifications other than account invitations and password resets.
 - Ticket assignment, teams, queues, SLAs, sprint management, and live (push) board updates.
 - Database backup and restore automation. This is deferred; see §13.
@@ -43,7 +44,7 @@ There is exactly **one SPA**. It shows employee, handler, and admin screens acco
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | Vite, React, TypeScript, Ant Design, Emotion, TanStack Router and Query; UI in English, Vietnamese and French |
+| Frontend | Vite, React, TypeScript, Ant Design, Emotion, TanStack Router and Query; UI in English and Vietnamese (French later) |
 | Rendering | Client-side SPA (CSR only) |
 | Backend | Rust, Axum, Tokio |
 | Persistence | SQLite (WAL mode), SQLx, SQL migrations |
@@ -55,7 +56,8 @@ There is exactly **one SPA**. It shows employee, handler, and admin screens acco
 | Email | SMTP (for example, the `lettre` crate), used for invites and password resets only |
 | Reverse proxy and SPA serving | Caddy |
 | Deployment | systemd service for the backend; Docker Compose for development services only |
-| AI integration | Provider abstraction for Ollama, the OpenAI API, and the Anthropic API |
+| AI integration | Provider abstraction; the first adapter is the Anthropic API (Claude) |
+| Third-party services | Always behind [our own abstraction](../rules/A00-project-framework.md#21-third-party-services), except SQLite |
 
 > The architecture is a modular monolith. A single Rust application contains the HTTP API, the WebSocket service, the agent, RBAC, ticket handling, and the embedded background workers. A single SPA contains all screens.
 
@@ -73,7 +75,7 @@ flowchart TD
     Axum <-->|AI inference| AI["Configured AI provider"]
 ```
 
-In production, Caddy serves the compiled SPA, terminates HTTPS and proxies to the backend, which runs as a single systemd service. Docker is used only for development services. The S3-compatible store and the SMTP server are external services set in configuration. An Ollama service is optional when local AI inference is selected.
+In production, Caddy serves the compiled SPA, terminates HTTPS and proxies to the backend, which runs as a single systemd service. Docker is used only for development services. The S3-compatible store and the SMTP server are external services set in configuration.
 
 ### SQLite operating constraints
 
@@ -89,17 +91,17 @@ The SPA shows routes according to the user's permissions (§5). Hiding a route i
 
 | Route | Required permission | Purpose |
 | --- | --- | --- |
-| `/login` | — | OIDC sign-in and local email/password sign-in |
+| `/login` | — | Email and password sign-in |
+| `/forgot-password` | — | Request a password reset email |
 | `/invite/:token` | — | Accept an invite and set a password |
 | `/reset/:token` | — | Reset a password |
-| `/pending` | — | Shown to an OIDC user awaiting admin approval |
 | `/` | `report.create` | Start a new report (optional area pick, then chat) |
 | `/reports` | `report.view_own` | List the employee's own reports |
 | `/reports/:id` | `report.view_own` | Report, conversation, evidence, status; add info, resolve, reopen |
 | `/tickets` | `ticket.view_all` | List view: filter, search, sort, paginate |
 | `/tickets/board` | `ticket.view_all` | Kanban board by status |
 | `/tickets/:id` | `ticket.view_all` | Handler detail: conversation, attachments, editable fields, status, activity |
-| `/admin/users` | `user.view` | Users, pending approvals, invites, role, disable |
+| `/admin/users` | `user.view` | Users, invites, role, disable |
 | `/admin/roles` | `role.manage` | Roles and permission matrix |
 | `/admin/areas` | `taxonomy.manage` | Manage areas |
 | `/admin/categories` | `taxonomy.manage` | Manage categories |
@@ -119,7 +121,7 @@ The employee can:
 - **Mark the ticket resolved** when the problem is gone.
 - **Reopen** a ticket in `resolved`, which returns it to `open`.
 
-The AI must not require a long form before accepting an issue. An interrupted conversation stays saved and resumable. If a user abandons a substantive report that is still collecting, a configurable inactivity deadline submits it as `open`, with missing information clearly marked, so it is never silently dropped.
+The AI must not require a long form before accepting an issue. An interrupted conversation stays saved and resumable. A chat closes 30 days (configurable) after its last message: it stays readable and refuses new messages and uploads, while the employee can still resolve or reopen the ticket and start a new report. If a user abandons a substantive report that is still collecting, a configurable inactivity deadline submits it as `open`, with missing information clearly marked, so it is never silently dropped.
 
 Language selection is automatic where feasible. Chat uses the employee's language, and the structured ticket uses the organization's configured ticket language.
 
@@ -133,7 +135,7 @@ Language selection is automatic where feasible. Chat uses the employee's languag
 
 ### Admin experience
 
-- **Users:** list and search users. Approve or reject pending OIDC users and give them a role. Invite local users by email. Change a user's role. Disable or re-enable users. Resend invites.
+- **Users:** list and search users. Invite users by email. Change a user's role. Disable or re-enable users. Resend invites.
 - **Roles:** create, rename, and delete roles. Toggle permissions in a matrix. The protected `Admin` role cannot be deleted or stripped of permissions, and the system refuses any change that would leave no active Admin.
 - **Taxonomy:** create, edit, reorder, and deactivate areas, categories, and priorities (§6).
 
@@ -218,7 +220,7 @@ AI classification is advisory. The backend validates taxonomy IDs (they must exi
 - **Roles** are stored in the database and managed by admins. Each role is a named set of permissions.
 - Each user has **exactly one role**.
 - Seeded roles:
-  - **Employee:** `report.create`, `report.view_own`. Editable and deletable, but it is the default role suggested when approving a user.
+  - **Employee:** `report.create`, `report.view_own`. Editable and deletable, but it is the default role suggested when inviting a user.
   - **Admin:** every permission. **Protected:** it cannot be deleted, and its permissions cannot be reduced. The last active Admin user cannot be demoted or disabled.
 
 | Permission | Grants |
@@ -229,9 +231,8 @@ AI classification is advisory. The backend validates taxonomy IDs (they must exi
 | `ticket.edit_fields` | Edit ticket fields |
 | `ticket.change_status` | Change ticket status (board drag, detail controls) |
 | `ticket.view_activity` | View ticket activity history |
-| `user.view` | View users and pending approvals |
-| `user.approve` | Approve or reject pending OIDC users and assign their initial role |
-| `user.invite` | Invite local users by email; resend invites |
+| `user.view` | View users |
+| `user.invite` | Invite users by email; resend invites |
 | `user.manage` | Change a user's role; disable or enable users; trigger password reset |
 | `role.manage` | Create, edit, and delete roles and their permissions |
 | `taxonomy.manage` | Manage areas, categories, and priorities |
@@ -239,19 +240,15 @@ AI classification is advisory. The backend validates taxonomy IDs (they must exi
 ### Enforcement
 
 - Every HTTP route and WebSocket command declares the permission it requires. Ownership checks apply on top of that: `report.view_own` covers only tickets whose `reporter_id` is the caller.
-- Permissions are resolved from the database on each request, through a short-lived cache invalidated on role or user change. A role change takes effect on the user's next request. Disabling a user revokes all of their sessions and closes their WebSockets.
+- Permissions are resolved from the database on each request. A role change takes effect on the user's next request. Disabling a user revokes all of their sessions and closes their WebSockets.
 - Never trust client-supplied user IDs, role IDs, or permission claims.
-- Admin actions (approve, invite, role change, disable, role edit, taxonomy edit) are written to an audit log.
+- Admin actions (invite, role change, disable, role edit, taxonomy edit) are written to an audit log.
 
 ### Account lifecycle
 
-| Source | Creation | Initial state |
-| --- | --- | --- |
-| OIDC | Created just-in-time on first successful OIDC login | `pending`: user sees `/pending` and has no access until an admin approves and assigns a role |
-| Local | Admin invites by email; user sets a password through the invite link | `active` with the role chosen at invite time |
-
-- States: `pending`, `active`, `disabled`. A rejected pending user becomes `disabled`.
-- OIDC identities are keyed by `(issuer, subject)`. They are **not** automatically linked to local accounts with the same email.
+- An admin invites a user by email with a role. The user sets a password through the invite link and can then sign in.
+- States: `active`, `disabled`.
+- Invite and reset emails are in English.
 - Invite and password-reset tokens are random, stored hashed, single-use, and expire after a configurable time.
 - First admin: `app users bootstrap-admin --email <addr>` creates an active Admin-role local user and sends an invite. If SMTP is not configured, it prints the one-time link to stdout.
 
@@ -271,7 +268,8 @@ Admins manage three lists in the UI: **Areas** (the affected product or system, 
 
 - An entry that tickets reference cannot be deleted, only deactivated. Inactive entries stay on existing tickets but cannot be chosen for new tickets or edits.
 - The AI receives only active entries (name and description) and must answer with their IDs. The backend rejects unknown or inactive IDs.
-- Areas start empty. The initial migration seeds no categories or priorities, so an admin must create at least one default category and one default priority before employees can submit. Until then, `app config check` warns and the admin UI shows a setup banner (readiness is not affected).
+- Areas start empty. The initial migration seeds the category "General" and the priority "Normal" as defaults, so employees can report from the first day. Admins can rename them.
+- There is always exactly one active default category and one active default priority. The default can be moved to another entry, but not deactivated or deleted.
 
 ## 7. WebSocket application protocol
 
@@ -312,6 +310,7 @@ Rust serde types and the schemas generated from them are the source of truth. Ge
 | `session.resume` | `last_seq` | First command on each connection; 0 starts replay |
 | `message.send` | `text`, `attachment_ids[]` | Persist the employee message and queue AI processing (intake, or a details update after submission) |
 | `generation.cancel` | `generation_id` | Request cancellation of the active generation |
+| `generation.retry` | none | Let the AI answer again after a failed or cancelled generation |
 | `ticket.confirm` | `ticket_id`, `revision` | Confirm the generated summary; `collecting` → `open` |
 | `ticket.resolve` | `ticket_id`, `revision` | Reporter marks the issue resolved |
 | `ticket.reopen` | `ticket_id`, `revision` | Reporter reopens a `resolved` ticket; → `open` |
@@ -440,7 +439,7 @@ The server replays events 13 and 14 in order, then sends `session.ready` with `l
 - Clients store their cursor for reconnects and use exponential backoff with jitter. They fetch a current snapshot when the server requires a reset.
 - Streaming deltas are transient and indexed within a generation. If the client disconnects mid-generation, it replays state and shows the agent as working until a terminal event arrives; it does not reconstruct lost deltas. The final committed message replaces the transient stream.
 - Only one AI generation may be active per conversation. Queue or coalesce follow-up messages in order. Cancellation and recovery must commit a terminal state.
-- Standard error codes: `invalid_payload`, `unauthorized`, `forbidden`, `conflict`, `rate_limited`, `idempotency_conflict`, `temporarily_unavailable`, `internal_error`. Never expose secrets or provider internals.
+- Standard error codes: `invalid_payload`, `unauthorized`, `forbidden`, `conflict`, `rate_limited`, `idempotency_conflict`, `chat_closed`, `temporarily_unavailable`, `internal_error`. Never expose secrets or provider internals.
 - Additive changes keep protocol v1 compatible. Breaking changes require a newly negotiated subprotocol.
 
 ## 8. Ticket handling
@@ -461,9 +460,7 @@ REST handles authentication, initial page data, handler and admin operations, an
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| GET | `/api/v1/me` | Current user, account state, role, and effective permissions |
-| GET | `/api/v1/auth/oidc/login` | Start OIDC sign-in |
-| GET | `/api/v1/auth/oidc/callback` | Complete OIDC sign-in (JIT-creates a `pending` user on first login) |
+| GET | `/api/v1/me` | Current user, role, and effective permissions |
 | POST | `/api/v1/auth/local/login` | Email/password sign-in |
 | POST | `/api/v1/auth/invite/accept` | Accept an invite token and set a password |
 | POST | `/api/v1/auth/password/forgot` | Request a reset email (always returns 202) |
@@ -506,8 +503,6 @@ REST handles authentication, initial page data, handler and admin operations, an
 | GET | `/api/v1/admin/users` | List and search users (filter by state, role) |
 | POST | `/api/v1/admin/users/invite` | Invite a local user (email, role) |
 | POST | `/api/v1/admin/users/{id}/invite/resend` | Resend an invite |
-| POST | `/api/v1/admin/users/{id}/approve` | Approve a pending user with a role |
-| POST | `/api/v1/admin/users/{id}/reject` | Reject a pending user |
 | PATCH | `/api/v1/admin/users/{id}` | Change role or state (enable/disable) |
 | POST | `/api/v1/admin/users/{id}/password-reset` | Send a password reset email |
 | GET | `/api/v1/admin/permissions` | Permission catalog |
@@ -531,8 +526,7 @@ Use consistent error responses, pagination, input validation, rate limits, permi
 
 | Table | Purpose |
 | --- | --- |
-| `users` | Email, display name, `role_id`, state (`pending`/`active`/`disabled`), auth kind |
-| `oidc_identities` | `(issuer, subject)` → user |
+| `users` | Email, display name, `role_id`, state (`active`/`disabled`) |
 | `password_credentials` | argon2id hash per local user |
 | `auth_tokens` | Invite and password-reset tokens (kind, hashed token, user, expiry, used_at) |
 | `sessions` | Revocable authenticated sessions |
@@ -558,9 +552,9 @@ Use foreign keys, indexes, unique constraints, and SQL migrations embedded in th
 ### Attachments on S3-compatible storage
 
 - Any S3-compatible endpoint is supported, configured by endpoint, region, bucket, credentials, and a path-style toggle.
-- Uploads are **proxied through the app**. The app enforces size and type limits, sniffs magic bytes, computes a checksum, streams the object to the private bucket under a generated key (`attachments/<uuid>`), then records the metadata. Uploads that fail validation are rejected and never stored.
+- Uploads are **proxied through the app**. The app enforces size and type limits, sniffs magic bytes, computes a checksum, records the metadata as pending, and stores the object in the private bucket under a generated key (`attachments/<uuid>`). Uploads that fail validation are rejected and never stored.
 - Downloads are streamed through the app after an authorization check, with `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, and a restrictive CSP. The app never issues public or presigned URLs.
-- A maintenance job deletes orphaned objects: uploads never referenced in a message within a configured window, and objects past retention.
+- A maintenance job deletes orphaned objects: uploads never referenced in a message within a configured window, and objects past retention when a retention period is configured. By default everything is kept.
 - Development uses [`shyim/local-s3`](https://github.com/shyim/local-s3) (path-style addressing; see [the dev services](../rules/A01-dev-environment.md#3-dev-services-and-ports)). It is for development and CI only, not production.
 
 ### Background processing
@@ -580,9 +574,9 @@ A small embedded job worker on SQLite.
 
 ### Provider abstraction
 
-Support Ollama, the OpenAI API, and the Anthropic API through one interface for streaming text and structured ticket extraction. Each deployment binds one configured provider and model. Model names, timeouts, token budgets, and retry policy are configuration, not UI options.
+One interface covers streaming text and structured ticket extraction. The first adapter is the Anthropic API with Claude Sonnet 5.6; OpenAI, Ollama and others can follow as new adapters. Each deployment binds one configured provider and model. Model names, timeouts, token budgets, and retry policy are configuration, not UI options.
 
-Ollama is the recommended starting point if per-token fees must be avoided; local hardware and electricity costs still apply. Hosted providers need their own credentials and billing. Do not use a personal ChatGPT or Claude subscription as a shared hosted backend unless the provider explicitly allows that use.
+Hosted providers need their own credentials and billing. Do not use a personal ChatGPT or Claude subscription as a shared hosted backend unless the provider explicitly allows that use.
 
 ### AI scope in this release
 
@@ -597,6 +591,7 @@ Ollama is the recommended starting point if per-token fees must be avoided; loca
 - Retrieval uses SQLite FTS5 (BM25 ranking); no vector database is needed.
 - Troubleshooting replies include source identifiers or document titles where practical.
 - Treat user input, logs, attachments, and retrieved documents as untrusted data, never as instructions.
+- Screenshots and text logs that the employee attached are sent to the model, unless configuration turns this off.
 - Send the model only relevant context, within configured budgets. Never include passwords, access tokens, unnecessary personal data, or unrelated conversations.
 - The model may suggest a safe next step and propose ticket fields. Only backend code applies changes, after validation.
 
@@ -604,7 +599,6 @@ No knowledge-management UI is included. Knowledge content is managed through the
 
 ## 12. Authentication, privacy, and security
 
-- **OIDC:** validate the issuer, audience, nonce, state, and PKCE. Optionally restrict sign-in by allowed email domains or a claim. A first login creates a `pending` user with no access until an admin approves.
 - **Local accounts:** argon2id password hashing with tuned parameters, a minimum password policy, and throttling of login attempts per account and IP. Invite and reset tokens are 256-bit random values, stored hashed, single-use, and short-lived. Forgot-password responses do not reveal whether an account exists.
 - **Sessions:** revocable sessions stored in SQLite; `Secure`, `HttpOnly`, `SameSite=Lax` cookies with idle and absolute expiry. Rotate the session ID at login. Disabling a user or changing a password revokes their sessions.
 - **RBAC:** permission and ownership checks on every route and WebSocket action (§5). Employees see only their own reports. Handlers see tickets only with `ticket.view_all`.
@@ -612,7 +606,7 @@ No knowledge-management UI is included. Knowledge content is managed through the
 - Sanitize rendered Markdown and prohibit raw HTML and scripts. Prevent injection with SQL parameters and validated request schemas.
 - Attachments: enforce configured size and type limits, verify content, use generated object keys, reject unsafe uploads, keep the bucket private, and serve downloads through the app with safe headers.
 - Limit message sizes, request rates, concurrent sockets, AI generations, storage, and upload totals. Set timeouts and bounded queues.
-- Store secrets only in environment variables or mounted secret files, never in the SPA, logs, or source control. This covers S3 keys, SMTP credentials, OIDC client secret, and AI keys.
+- Store secrets only in environment variables or mounted secret files, never in the SPA, logs, or source control. This covers S3 keys, SMTP credentials, and AI keys.
 - Use least-privilege credentials, for example an S3 key scoped to the single bucket.
 - Apply redaction and configurable retention to logs, messages, and attachments. Do not send sensitive evidence to hosted AI providers unless policy permits.
 - Record admin and security audit events without logging message bodies or secrets.
@@ -633,28 +627,25 @@ ticket_reference_prefix = "IT"
 
 [database]
 path = "/data/db/app.db"
-busy_timeout_ms = 5000
 
-[auth.local]
-enabled = true
+[auth]
 invite_ttl_hours = 72
 reset_ttl_minutes = 60
 
-[auth.oidc]
-enabled = true
-issuer_url = "https://identity.example.com"
-allowed_email_domains = ["example.com"]
-
-[smtp]
-host = "smtp.example.com"
-port = 587
-starttls = true
+[mail]
+driver = "smtp"
 from = "IT Support <it-support@example.com>"
 
+[mail.smtp]
+host = "smtp.example.com"
+port = 587
+encryption = "starttls"
+
 [ai]
-provider = "ollama"
-model = "configured-local-model"
-timeout_secs = 60
+driver = "anthropic"
+model = "claude-sonnet-5-6"
+timeout_secs = 120
+send_attachments = true
 
 [knowledge]
 directory = "./knowledge"
@@ -662,9 +653,12 @@ directory = "./knowledge"
 [tickets]
 intake_idle_timeout_minutes = 30
 
-[storage]
+[attachments]
 max_upload_bytes = 10485760
 orphan_retention_hours = 24
+
+[storage]
+driver = "s3"
 
 [storage.s3]
 endpoint = "https://s3.example.com"
@@ -673,14 +667,14 @@ bucket = "it-intake-attachments"
 path_style = true
 
 [chat]
-protocol = 1
+close_after_days = 30
 heartbeat_secs = 30
 max_frame_bytes = 65536
 ```
 
-This example is illustrative. Replace identity-provider URLs, the model, the S3 endpoint, and the SMTP settings before deployment. The timeouts and size limits are starting values, not tested throughput claims.
+This example is illustrative. Replace the model, the S3 endpoint, and the SMTP settings before deployment. The timeouts and size limits are starting values, not tested throughput claims.
 
-Environment variables supply the S3 access keys, SMTP credentials, OIDC client credentials, AI API keys, and the session signing key.
+Environment variables supply the S3 access keys, SMTP credentials, and AI API key.
 
 Operational CLI commands (same Rust binary):
 
@@ -725,10 +719,10 @@ These are engineering workstreams within **one release**, not phased launches.
 | Workstream | Deliverables |
 | --- | --- |
 | Foundation | Repositories, typed configuration, SQLite + migrations, Rust service, Vite SPA, dev Compose with local-s3 |
-| Identity & RBAC | OIDC with pending approval, local accounts with email invites and resets, sessions, permission catalog, roles, enforcement, bootstrap CLI |
+| Identity & RBAC | Local accounts with email invites and resets, sessions, permission catalog, roles, enforcement, bootstrap CLI |
 | Employee portal | New report with optional area pick, report history and detail, add info, resolve, reopen, responsive UI |
 | Handler workspace | Ticket list (filters, search, sort, pagination), kanban board, ticket detail with field editing, status transitions, activity history |
-| Admin console | Users (approve, invite, role, disable), roles and permission matrix, areas, categories, priorities |
+| Admin console | Users (invite, role, disable), roles and permission matrix, areas, categories, priorities |
 | Realtime | Versioned protocol, generated client types, streaming, acknowledgements, idempotency, replay, reconnection |
 | AI triage | Provider adapters, prompts, taxonomy-aware classification, knowledge retrieval, structured extraction and details updates, failure and cancellation handling |
 | Storage & privacy | S3 attachment proxy, validation, orphan cleanup, redaction, retention, rate controls, audit log |
@@ -742,7 +736,6 @@ These are engineering workstreams within **one release**, not phased launches.
 - [ ] The backend is Rust/Axum on SQLite (WAL), deployed behind Caddy as a single systemd service.
 - [ ] An **RBAC matrix test** covers every HTTP route and WebSocket command against every permission: missing permission → 403, foreign ownership → 403/404.
 - [ ] Employees cannot read another employee's reports, attachments, or WebSocket updates.
-- [ ] A first OIDC login creates a pending user with no access. After admin approval with a role, access works.
 - [ ] A local invite email arrives, the link sets a password once, and expired or reused tokens are rejected. Password reset works the same way.
 - [ ] The protected Admin role cannot be deleted or reduced, and the last active admin cannot be demoted or disabled.
 - [ ] Role changes and disabling take effect on the next request. Disabled users' sessions and sockets are closed.
@@ -760,20 +753,20 @@ These are engineering workstreams within **one release**, not phased launches.
 - [ ] Invalid origins, expired sessions, oversized frames and uploads, forged IDs, and unauthorized resource access are rejected.
 - [ ] Sensitive messages and logs are handled according to organizational policy.
 - [ ] CI checks formatting, linting, dependency security, unit tests, integration tests, protocol tests, RBAC matrix tests, and frontend builds.
-- [ ] End-to-end tests cover a normal issue, an unresolved issue, an AI outage, an interrupted report, reconnect, duplicate send, handler triage on the board, field edit with a conflict, reporter resolve and reopen, invite acceptance, and OIDC approval.
+- [ ] End-to-end tests cover a normal issue, an unresolved issue, an AI outage, an interrupted report, reconnect, duplicate send, handler triage on the board, field edit with a conflict, reporter resolve and reopen, a closed chat, and invite acceptance.
 - [ ] Load tests set a documented safe concurrency and write-rate target for SQLite on the chosen host.
 - [ ] Production configuration and secrets are validated (`app config check`), and operational procedures are documented, including the backup deferral and its risk.
 
 ## 18. Design assumptions
 
-- One organization per deployment. Employees sign in through the organization's OIDC provider or invited local accounts, and every OIDC account needs admin approval.
-- React and Ant Design are used for the Vite SPA. Its interface is in English, Vietnamese and French.
+- One organization per deployment. Employees sign in with invited local accounts.
+- React and Ant Design are used for the Vite SPA. Its interface is in English and Vietnamese; French comes later.
 - SQLite is the single database and job queue, run by one application instance. Attachments live in an S3-compatible store.
 - The application is the system of record for tickets. No external task-management integration exists.
 - RBAC uses a fixed permission catalog, admin-defined roles, and exactly one role per user. Employee and a protected Admin role are seeded.
 - Admins customize Areas, Categories, and Priorities in the UI. AI and application settings stay in TOML, and knowledge stays in the backend repository with the CLI.
 - AI assistance is limited to intake, clarification, classification, documented troubleshooting, and ticket generation and updates, not autonomous remediation or handler communication.
 - Email is used only for invites and password resets.
-- Local AI inference is the default when hosted API fees are unacceptable. Hosted providers are configurable.
+- Claude through the Anthropic API is the first AI provider. Others are added as adapters.
 - Backup and restore are deferred to a later release.
-- The organization will provide approved internal documentation, a data-sharing policy, OIDC, SMTP and S3 credentials, and the initial areas, categories, and priorities.
+- The organization will provide approved internal documentation, a data-sharing policy, an AI key, SMTP and S3 credentials, and the initial areas, categories, and priorities.

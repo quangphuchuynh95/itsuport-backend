@@ -9,6 +9,7 @@ async fn local_listener() -> io::Result<(TcpListener, String)> {
         host: "127.0.0.1".to_owned(),
         port: 0,
         shutdown_grace_secs: 1,
+        ..ServerConfig::default()
     })
     .await?;
     let address = format!("http://{}", listener.local_addr()?);

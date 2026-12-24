@@ -6,6 +6,23 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+axum.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+ts-rs.workspace = true
+itsuport-core.workspace = true
+itsuport-identity.workspace = true
+itsuport-taxonomy.workspace = true
+
+[dev-dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+rstest.workspace = true
+time.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+itsuport-migration.workspace = true
 
 [lints]
 workspace = true
