@@ -28,5 +28,17 @@ pub fn routes() -> GuardedRouter<TicketServices> {
             change_status,
             post(handlers::change_status),
         )
+        .route(
+            Method::POST,
+            "/tickets/{id}/archive",
+            change_status,
+            post(handlers::archive),
+        )
+        .route(
+            Method::POST,
+            "/tickets/board/archive",
+            change_status,
+            post(handlers::archive_closed),
+        )
         .route(Method::GET, "/tickets/{id}/activity", activity, get(handlers::activity))
 }

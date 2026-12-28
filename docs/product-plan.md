@@ -133,7 +133,8 @@ Language selection is automatic where feasible. Chat uses the employee's languag
 
 - **List view** (`/tickets`) filters by status, project, area, category, priority, reporter, and created date range. It has full-text search on title and description, sortable columns, and cursor pagination.
 - **Kanban board** (`/tickets/board`) has fixed columns `open`, `in_progress`, `resolved`, `closed`. Dragging a card changes the status (`ticket.change_status`), and the board can be filtered by project, area, category, and priority. Each column loads a limited page with "load more". The board loads over REST and refreshes on navigation or when the user refreshes; there are no live push updates.
-- **Ticket detail** (`/tickets/:id`) shows the full intake conversation (read-only) and attachments. It allows editing title, description, area, category, priority, impact, environment, reproduction steps, expected and actual behaviour, and error details (`ticket.edit_fields`). It also has status controls and the **activity history** (`ticket.view_activity`).
+- **Ticket detail** (`/tickets/:id`) shows the full intake conversation (read-only) and attachments. It allows editing title, description, area, category, priority, impact, environment, and error details (`ticket.edit_fields`). It also has status controls and the **activity history** (`ticket.view_activity`).
+- **Archiving** (`ticket.change_status`) takes a closed ticket off the board and the list. It is possible per ticket, or for the whole closed column with its filters. A filter of the list shows archived tickets, which can be restored. Reporters notice nothing.
 - Every handler write carries the ticket `revision`. A stale revision returns `409 conflict`, and the UI asks the handler to reload.
 - Handlers do not message employees in this release.
 
@@ -177,6 +178,8 @@ Language selection is automatic where feasible. Chat uses the employee's languag
 
 `collecting` tickets do not appear on the kanban board. Handlers can see them in the list view with an explicit status filter. Employees cannot reopen `closed` tickets.
 
+Archived is a mark on a `closed` ticket (`archived_at`), not a status. Leaving `closed` removes it. Nothing is deleted.
+
 Resolution outcome: `unknown`, `workaround_confirmed`, `requires_team`, `resolved_by_reporter`, `resolved_by_team`. The backend sets the outcome from the transition and actor. Reopening resets it to `requires_team`.
 
 Every substantive issue is recorded. A request for immediate human help or a high-impact incident must not be delayed by unnecessary troubleshooting.
@@ -199,9 +202,6 @@ interface Ticket {
   priority_id: string | null;   // admin-defined Priority
   impact: string;
   environment: string | null;
-  reproduction_steps: string[];
-  expected_behavior: string | null;
-  actual_behavior: string | null;
   error_details: string | null;
   attempted_solutions: string[];
   missing_information: string[];
@@ -469,7 +469,7 @@ The server replays events 13 and 14 in order, then sends `session.ready` with `l
 
 - The application database is the only source of truth for tickets, conversations, and handling history.
 - **Optimistic concurrency:** every ticket mutation, whether from a handler, the reporter, the AI, or a job, checks and increments `revision` in the same write transaction. A handler request with a stale revision returns `409`.
-- **Field ownership:** once a handler edits a field, `ticket_field_locks` records it as handler-owned. Later AI details updates must not overwrite handler-owned fields. The AI may still append to `missing_information`, `attempted_solutions`, and `reproduction_steps`, and may add new facts to the description as a clearly marked addendum.
+- **Field ownership:** once a handler edits a field, `ticket_field_locks` records it as handler-owned. Later AI details updates must not overwrite handler-owned fields. The AI may still append to `missing_information` and `attempted_solutions`, and may add new facts to the description as a clearly marked addendum.
 - **Activity history:** every change writes a `ticket_activity` row with the actor (user, AI, or system job), the action, the changed fields with old and new values, and a timestamp. Examples: created, submitted, status changed, field edited, AI details update, attachment added, reopened. Activity is append-only.
 - **List queries** use indexed filters (status, area, category, priority, reporter, created_at) and FTS5 over title and description. Pagination uses keyset cursors.
 - **Board queries** return per-status columns with a page size limit and a cursor per column.
@@ -510,6 +510,8 @@ REST handles authentication, initial page data, handler and admin operations, an
 | GET | `/api/v1/tickets/{id}` | Ticket detail |
 | PATCH | `/api/v1/tickets/{id}` | Edit fields; body includes `revision` |
 | POST | `/api/v1/tickets/{id}/status` | Transition status; body includes `to` and `revision` |
+| POST | `/api/v1/tickets/{id}/archive` | Archive or restore a closed ticket; body includes `archived` and `revision` |
+| POST | `/api/v1/tickets/board/archive` | Archive all closed tickets that match the filters of the board; returns their number |
 | GET | `/api/v1/tickets/{id}/activity` | Activity history |
 | GET | `/api/v1/tickets/{id}/conversation` | Read-only intake conversation for handlers |
 

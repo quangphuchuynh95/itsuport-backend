@@ -30,6 +30,8 @@ pub fn ts_types(export: &mut TsExport) {
     export.add::<dto::TicketActivity>();
     export.add::<dto::TicketUpdate>();
     export.add::<dto::StatusChange>();
+    export.add::<dto::ArchiveChange>();
+    export.add::<dto::ArchivedCount>();
     export.add::<dto::TicketSort>();
     export.add::<dto::SortOrder>();
     export.add::<itsuport_identity::UserName>();

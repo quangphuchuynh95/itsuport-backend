@@ -20,7 +20,7 @@ fn append(list: &mut Vec<String>, more: Vec<String>) {
     }
 }
 
-/// Merges `proposal` into `content`. Classification changes only while `collecting`.
+/// Merges `proposal` into `content`. Classification changes only while `collecting`. Locked lists only grow.
 pub fn merge(content: &mut TicketContent, proposal: TicketProposal, locked: &[String], collecting: bool) {
     let is_locked = |field: &str| locked.iter().any(|name| name == field);
     let TicketProposal {
@@ -39,12 +39,6 @@ pub fn merge(content: &mut TicketContent, proposal: TicketProposal, locked: &[St
     }
     for (field, target, value) in [
         ("environment", &mut content.environment, new.environment),
-        (
-            "expected_behavior",
-            &mut content.expected_behavior,
-            new.expected_behavior,
-        ),
-        ("actual_behavior", &mut content.actual_behavior, new.actual_behavior),
         ("error_details", &mut content.error_details, new.error_details),
     ] {
         let value = value.map(|value| fit_text(&value, limits::TEXT));
@@ -61,37 +55,24 @@ pub fn merge(content: &mut TicketContent, proposal: TicketProposal, locked: &[St
             *target = value;
         }
     }
-    merge_lists(
-        content,
-        [new.reproduction_steps, new.attempted_solutions, new.missing_information],
-        is_locked,
-    );
+    let solutions = fit_list(new.attempted_solutions);
+    if is_locked("attempted_solutions") {
+        append(&mut content.attempted_solutions, solutions);
+    } else if !solutions.is_empty() {
+        content.attempted_solutions = solutions;
+    }
+    let missing = fit_list(new.missing_information);
+    if is_locked("missing_information") {
+        append(&mut content.missing_information, missing);
+    } else {
+        // Also when empty: the answers have arrived.
+        content.missing_information = missing;
+    }
     if let Some(facts) = new_facts.filter(|_| is_locked("description")) {
         let facts = fit_text(&facts, limits::TEXT);
         let addendum = format!("{}\n\n{ADDENDUM}\n{facts}", content.description);
         if !facts.is_empty() && !content.description.contains(&facts) && addendum.chars().count() <= limits::TEXT {
             content.description = addendum;
         }
-    }
-}
-
-/// Reproduction steps, attempted solutions and missing information, in this order. Locked lists only grow.
-fn merge_lists(content: &mut TicketContent, new: [Vec<String>; 3], is_locked: impl Fn(&str) -> bool) {
-    let [steps, solutions, missing] = new.map(fit_list);
-    for (field, target, items) in [
-        ("reproduction_steps", &mut content.reproduction_steps, steps),
-        ("attempted_solutions", &mut content.attempted_solutions, solutions),
-    ] {
-        if is_locked(field) {
-            append(target, items);
-        } else if !items.is_empty() {
-            *target = items;
-        }
-    }
-    if is_locked("missing_information") {
-        append(&mut content.missing_information, missing);
-    } else {
-        // Also when empty: the answers have arrived.
-        content.missing_information = missing;
     }
 }

@@ -55,6 +55,7 @@ impl Names {
             category_name: name(&row.content.category_id),
             priority_name: name(&row.content.priority_id),
             is_urgent: priority.is_some_and(|priority| priority.is_urgent),
+            archived: row.archived_at.is_some(),
             revision: row.revision,
             created_at: row.created_at,
             updated_at: row.updated_at,
@@ -155,15 +156,7 @@ impl TicketServices {
         let scope = self.projects.scope(caller).await?;
         let mut columns = Vec::with_capacity(TicketStatus::BOARD.len());
         for status in TicketStatus::BOARD {
-            let filter = TicketFilter {
-                statuses: vec![status],
-                scope: scope.clone(),
-                project_id: query.project_id.clone(),
-                area_id: query.area_id.clone(),
-                category_id: query.category_id.clone(),
-                priority_id: query.priority_id.clone(),
-                ..TicketFilter::default()
-            };
+            let filter = query.filter(scope.clone(), status);
             let order = (TicketSort::UpdatedAt, SortOrder::Desc);
             let page = self.page(&filter, order, None, limit).await?;
             columns.push(BoardColumn {
