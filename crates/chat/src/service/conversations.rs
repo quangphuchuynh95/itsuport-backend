@@ -159,6 +159,7 @@ fn to_message(row: MessageRow, files: &mut HashMap<String, Vec<Attachment>>) -> 
         generation_id: row.generation_id,
         role: row.role,
         text: row.text,
+        questions: row.questions.map(|questions| questions.0),
         created_at: row.created_at,
     }
 }

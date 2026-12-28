@@ -8,9 +8,10 @@ use itsuport_taxonomy::TaxonomyEntry;
 use itsuport_tickets::{ResolutionOutcome, Ticket, TicketContent, TicketHeader, TicketStatus};
 use serde_json::json;
 
-use super::extraction::{Choices, Extraction, Scope, schema};
+use super::extraction::{Choices, Extraction, NextStep, Scope, schema};
+use super::plan::Plan;
 use super::prompt::{HistoryMessage, extraction_prompt, reply_prompt};
-use crate::dto::MessageRole;
+use crate::dto::{MessageRole, Question};
 
 fn ticket() -> Ticket {
     let now = SystemClock.now();
@@ -83,6 +84,7 @@ async fn the_schema_and_the_extraction_agree() -> anyhow::Result<()> {
     let value = FakeAi::new().extract(&prompt, &schema).await?;
     let extraction: Extraction = serde_json::from_value(value)?;
     assert_eq!(extraction.title, "VPN drops");
+    assert_eq!(extraction.questions.len(), 1);
     let keys = schema["properties"].as_object().map(serde_json::Map::len);
     assert_eq!(schema["required"].as_array().map(Vec::len), keys);
     assert_eq!(schema["additionalProperties"], json!(false));
@@ -176,4 +178,73 @@ fn an_off_topic_turn_changes_only_the_category() {
         ..current
     };
     assert_eq!((proposal.content, proposal.new_facts), (expected, None));
+}
+
+fn question(text: &str, options: &[&str]) -> Question {
+    Question {
+        text: text.to_owned(),
+        options: options.iter().map(|&option| option.to_owned()).collect(),
+        multiple: true,
+    }
+}
+
+fn plan(next_step: NextStep, questions: Vec<Question>, wants_human: bool) -> Plan {
+    let extraction = Extraction {
+        next_step,
+        questions,
+        wants_human,
+        ..Extraction::default()
+    };
+    Plan::new(&extraction, ["Which page is it?"].into_iter())
+}
+
+#[test]
+fn questions_are_cleaned() {
+    let long = "x".repeat(81);
+    let plan = plan(
+        NextStep::Ask,
+        vec![
+            question("  Which page is it ", &["Cart", "Home"]),
+            question(" ", &[]),
+            question("Since when?", &["Today", " today. ", "", &long, "Earlier"]),
+            question("since  when", &["Today", "Earlier"]),
+            question("Which order?", &["Only one"]),
+            question("Who sees it?", &["1", "2", "3", "4", "5", "6", "7"]),
+            question("A fourth?", &[]),
+        ],
+        false,
+    );
+    let open = Question {
+        multiple: false,
+        ..question("Which order?", &[])
+    };
+    assert_eq!(
+        plan.questions,
+        [
+            question("Since when?", &["Today", "Earlier"]),
+            open,
+            question("Who sees it?", &["1", "2", "3", "4", "5", "6"]),
+        ]
+    );
+    assert_eq!(plan.next_step, NextStep::Ask);
+}
+
+#[test]
+fn a_report_waits_only_for_a_new_question() {
+    let new = || vec![question("Since when?", &[])];
+    let repeated = vec![question("which page is it", &[])];
+    assert_eq!(plan(NextStep::Ask, new(), false).next_step, NextStep::Ask);
+    for submitted in [
+        plan(NextStep::Ask, Vec::new(), false),
+        plan(NextStep::Ask, repeated, false),
+        plan(NextStep::Ask, new(), true),
+        plan(NextStep::Submit, new(), false),
+    ] {
+        assert_eq!(
+            (submitted.next_step, submitted.questions),
+            (NextStep::Submit, Vec::new())
+        );
+    }
+    let solved = plan(NextStep::Solved, new(), false);
+    assert_eq!((solved.next_step, solved.questions), (NextStep::Solved, Vec::new()));
 }

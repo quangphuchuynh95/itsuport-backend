@@ -9,7 +9,8 @@ use itsuport_taxonomy::TaxonomyEntry;
 use itsuport_tickets::{Ticket, TicketStatus};
 use serde_json::{Value, json};
 
-use super::extraction::{Choices, Extraction, ReplyLanguage};
+use super::extraction::{Choices, ReplyLanguage};
+use super::plan::Plan;
 use crate::dto::MessageRole;
 
 /// A message with its readable files.
@@ -50,7 +51,21 @@ first, and leaves out what was answered, cannot be known by the employee or stan
 it is not clear. The category fits the whole conversation, not only the newest message.
 - new_facts: only facts of the newest employee messages that the description in <ticket> lacks, else null.
 - wants_human: the employee asks for a person or refuses more questions.
-- ready_to_submit: the team could start working with this.
+- next_step: `submit` as soon as the team could start working. For a problem that is where it happens and what goes \
+wrong; for a requirement or an idea it is what is wanted and why. A link, a screenshot, the browser, the device, the \
+environment or an exact time are nice to have: never choose `ask` only for them. `solved` when the employee says that \
+the problem is gone. Else `ask`. For a problem that the employee can probably solve alone with a step from <project> \
+that was not suggested yet, `ask` whether that step helped.
+- questions: only for `ask`, else an empty list. One to three short questions, most important first, in the language \
+of the employee, without Markdown. Never ask again, in any words, what was asked before, even when it was skipped or \
+the employee does not know. If nothing new is worth asking, choose `submit`.
+  - Ask one thing per question. For a problem: what happens, the exact error, since when, who is affected. For a \
+requirement: the goal, who needs it, how it is done today, the wanted result. For an idea: the benefit and who gains.
+  - options: two to five short, different, likely answers that make sense for this report. Offer names only when they \
+stand in the conversation or in <project>. No option for `other` or `something else`: the employee can always write \
+an own answer. An empty list when only free text fits, such as a link, a name or an error text.
+  - multiple: whether several options can be true at once.
+  - If the area is not clear, ask for it and offer the names of the `areas` in <project>, if there are any.
 
 Categories and priorities:
 {choices}";
@@ -61,15 +76,17 @@ Write the next chat message to the employee.
 - If the newest message wants something outside your task, decline that part in one sentence, without doing any of it, \
 and return to the report.
 - <ticket> is what has been recorded so far. Do not repeat it in full. Do not ask for what <project> already answers.
-- While its status is `collecting`: ask for the most important missing information, at most two questions at once. \
-For a problem: the steps, the exact error, since when, who is affected. For a requirement: the goal, who needs it, how \
-it is done today, the wanted result. For an idea: the benefit and who gains. If the area is unclear, ask which of the \
-`areas` in <project> it is about, if there are any. When it is ready, or the employee wants a person or gives no more \
-details, ask them to check the summary and press Submit.
-- After that: thank them, say what you added, and ask only if something is unclear. Handlers do not read along, so \
-promise no answer.
+- <turn> has next_step:
+  - `ask`: the app shows the `questions` of <turn> as a form below your message. Say in one or two sentences what you \
+understood, and add tips if they fit. Do not repeat or announce the questions, and ask nothing else.
+  - `submit`: the app passes the report to the team by itself. Thank the employee, say in one sentence what was \
+recorded, and that they can add details here at any time. Ask nothing.
+  - `solved`: say that you are glad, and ask them to press 'This is solved' (in Vietnamese: 'Đã giải quyết xong') in \
+the summary.
+  - null: ask for the most important missing information, at most two questions.
+- Handlers do not read along, so promise no answer.
 - Tips are only for problems, never for requirements or ideas. If the employee can probably solve the problem alone, \
-suggest at most three safe, reversible steps and ask whether that helped. Take them from <documents> that fit, and \
+suggest at most three safe, reversible steps. Take them from <documents> that fit, and \
 name the document, or from <project>. Only without a fitting one use general knowledge, and call it a general tip that \
 is not from the project. Suggest nothing that deletes data, changes security settings or needs admin rights.
 - Suggest no steps at all when <turn> has skip_troubleshooting.";
@@ -190,13 +207,14 @@ pub fn reply_prompt(
     choices: &Choices,
     history: Vec<HistoryMessage>,
     ticket: &Ticket,
-    extraction: Option<&Extraction>,
+    plan: Option<&Plan>,
     passages: &[Passage],
 ) -> Prompt {
     let system = format!("{COMMON}\n\n{REPLY}").replace("{organization}", &app.organization_name);
-    let wants_human = extraction.is_some_and(|extraction| extraction.wants_human);
+    let wants_human = plan.is_some_and(|plan| plan.wants_human);
     let turn = json!({
-        "ready_to_submit": extraction.is_some_and(|extraction| extraction.ready_to_submit),
+        "next_step": plan.map(|plan| plan.next_step),
+        "questions": plan.map(|plan| &plan.questions),
         "wants_human": wants_human,
         "skip_troubleshooting": wants_human || ticket.header.is_urgent,
         "collecting": ticket.header.status == TicketStatus::Collecting,

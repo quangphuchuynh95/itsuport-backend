@@ -188,6 +188,7 @@ impl ChatServices {
             generation_id: None,
             role: MessageRole::Employee,
             text,
+            questions: None,
             attachments: Vec::new(),
             created_at: now,
         };

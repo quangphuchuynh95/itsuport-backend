@@ -1,7 +1,8 @@
 use itsuport_core::clock::Timestamp;
+use sqlx::types::Json;
 use sqlx::{FromRow, SqliteConnection, SqliteExecutor, SqlitePool};
 
-use crate::dto::{Message, MessageRole};
+use crate::dto::{Message, MessageRole, Question};
 
 #[derive(Debug, Clone, FromRow)]
 pub struct MessageRow {
@@ -9,6 +10,7 @@ pub struct MessageRow {
     pub seq: i64,
     pub role: MessageRole,
     pub text: String,
+    pub questions: Option<Json<Vec<Question>>>,
     pub generation_id: Option<String>,
     pub created_at: Timestamp,
 }
@@ -20,14 +22,15 @@ pub async fn insert(
     message: &Message,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO messages (id, conversation_id, seq, role, text, generation_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO messages (id, conversation_id, seq, role, text, questions, generation_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&message.message_id)
     .bind(conversation_id)
     .bind(seq)
     .bind(message.role)
     .bind(&message.text)
+    .bind(message.questions.as_ref().map(Json))
     .bind(&message.generation_id)
     .bind(message.created_at)
     .execute(tx)
@@ -43,7 +46,7 @@ pub async fn newest(
     limit: u32,
 ) -> Result<Vec<MessageRow>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT id, seq, role, text, generation_id, created_at FROM messages
+        "SELECT id, seq, role, text, questions, generation_id, created_at FROM messages
          WHERE conversation_id = ?1 AND (?2 IS NULL OR seq < ?2) ORDER BY seq DESC LIMIT ?3",
     )
     .bind(conversation_id)

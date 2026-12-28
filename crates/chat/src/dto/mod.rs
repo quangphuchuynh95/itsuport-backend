@@ -9,4 +9,4 @@ pub use events::{
     Ack, FailureCode, GenerationFailed, GenerationRef, MessageDelta, ServerEvent, ServerFrame, SessionReady,
     TicketEvent,
 };
-pub use views::{Conversation, ConversationCreated, Message, MessageRole, NewConversation};
+pub use views::{Conversation, ConversationCreated, Message, MessageRole, NewConversation, Question};

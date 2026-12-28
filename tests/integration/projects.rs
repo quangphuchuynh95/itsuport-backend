@@ -5,26 +5,12 @@ use itsuport_backend::cli::KnowledgeAction;
 use itsuport_backend::commands;
 use serde_json::{Value, json};
 
-use crate::common::{ChatClient, EMPLOYEE, HANDLER, ORIGIN, PROJECT, TestApp, User};
+use crate::common::{ChatClient, EMPLOYEE, HANDLER, ORIGIN, PROJECT, TestApp, User, extraction};
 
 const MANAGER: &[&str] = &["project.manage"];
 
 fn text(value: &Value) -> &str {
     value.as_str().unwrap_or_default()
-}
-
-/// An extraction of the AI with these fields and nothing else known.
-fn extraction(fields: Value) -> Value {
-    let mut value = json!({
-        "scope": "on_topic", "reply_language": "en", "title": "", "description": "", "area_id": null,
-        "category_id": null, "priority_id": null, "impact": "", "environment": null, "reproduction_steps": [],
-        "expected_behavior": null, "actual_behavior": null, "error_details": null, "attempted_solutions": [],
-        "missing_information": [], "new_facts": null, "wants_human": false, "ready_to_submit": false,
-    });
-    if let (Value::Object(all), Value::Object(fields)) = (&mut value, fields) {
-        all.extend(fields);
-    }
-    value
 }
 
 async fn remove(app: &TestApp, manager: &User, user: &User) -> anyhow::Result<()> {

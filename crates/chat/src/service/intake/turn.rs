@@ -3,7 +3,9 @@
 use itsuport_core::db::new_id;
 use itsuport_core::error::AppError;
 use itsuport_core::jobs::{JobContext, JobError};
+use itsuport_tickets::ActorKind;
 
+use super::answer::Answer;
 use crate::dto::{FailureCode, GenerationFailed, GenerationRef, Message, MessageRole, ServerEvent};
 use crate::repository::{conversations, events, generations, messages};
 use crate::service::ChatServices;
@@ -75,14 +77,15 @@ impl ChatServices {
         Ok(Some((generation, newest)))
     }
 
-    /// Commits the reply or the failure together with the end of the job.
+    /// Commits the reply or the failure together with the end of the job. A reply that says the report is ready also
+    /// submits it, unless the employee has written again: then the next turn decides.
     async fn finish(
         &self,
         job: &JobContext,
         conversation_id: &str,
         generation: &GenerationRef,
         up_to_seq: i64,
-        result: Result<String, FailureCode>,
+        result: Result<Answer, FailureCode>,
     ) -> Result<(), JobError> {
         let context = &self.context;
         let now = context.clock.now();
@@ -97,13 +100,16 @@ impl ChatServices {
             result
         };
         generations::finish(&mut tx, &row.id, result.as_ref().err().copied(), now).await?;
+        let has_newer = messages::latest_employee_seq(&mut *tx, conversation_id).await? > up_to_seq;
+        let mut submitted = None;
         match result {
-            Ok(text) => {
+            Ok(answer) => {
                 let message = Message {
                     message_id: generation.message_id.clone(),
                     generation_id: Some(generation.generation_id.clone()),
                     role: MessageRole::Assistant,
-                    text,
+                    text: answer.text,
+                    questions: Some(answer.questions).filter(|questions| !questions.is_empty()),
                     attachments: Vec::new(),
                     created_at: now,
                 };
@@ -112,6 +118,12 @@ impl ChatServices {
                 let event = ServerEvent::MessageCreated(message);
                 events::insert(&mut tx, conversation_id, seq, &event, now).await?;
                 conversations::touch(&mut tx, conversation_id, now).await?;
+                if answer.submit && !has_newer {
+                    submitted = context
+                        .tickets
+                        .submit_collecting(&mut tx, conversation_id, ActorKind::Ai)
+                        .await?;
+                }
             }
             Err(code) => {
                 events::append(&mut tx, conversation_id, &failure_event(generation, code), now).await?;
@@ -119,10 +131,13 @@ impl ChatServices {
         }
         // Done before the next turn is queued, as only one may be queued or running.
         job.finish(&mut tx, now).await?;
-        if messages::latest_employee_seq(&mut *tx, conversation_id).await? > up_to_seq {
+        if has_newer {
             self.queue_generation(&mut tx, conversation_id).await?;
         }
         tx.commit().await?;
+        if let Some(event) = &submitted {
+            context.tickets.committed(event);
+        }
         context.hub.committed(conversation_id);
         Ok(())
     }

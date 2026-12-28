@@ -132,7 +132,11 @@ generation_id: string | null, role: MessageRole,
 /**
  * Markdown from the assistant, plain text from the employee.
  */
-text: string, attachments: Array<Attachment>, created_at: string, };
+text: string, 
+/**
+ * What the assistant asks with it. The text does not repeat them.
+ */
+questions?: Array<Question>, attachments: Array<Attachment>, created_at: string, };
 
 /**
  * A piece of text while it is written. Ignore it once the message is committed.
@@ -204,6 +208,19 @@ active: boolean, };
 export type ProjectUpdate = { name?: string, description?: string, context?: string, sort_order?: number, active?: boolean, };
 
 export type ProtocolError = { code: ErrorCode, message: string, retryable: boolean, };
+
+/**
+ * A question of the assistant that the employee can answer by choosing.
+ */
+export type Question = { text: string, 
+/**
+ * Likely answers. Free text is always possible; without options it is the only way.
+ */
+options: Array<string>, 
+/**
+ * More than one option can be true.
+ */
+multiple: boolean, };
 
 export type Repository = { id: string, name: string, url: string, 
 /**

@@ -16,6 +16,17 @@ pub enum MessageRole {
     Assistant,
 }
 
+/// A question of the assistant that the employee can answer by choosing.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct Question {
+    pub text: String,
+    /// Likely answers. Free text is always possible; without options it is the only way.
+    pub options: Vec<String>,
+    /// More than one option can be true.
+    pub multiple: bool,
+}
+
 /// A committed message.
 #[expect(clippy::struct_field_names, reason = "the protocol names its ids in full")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -26,6 +37,10 @@ pub struct Message {
     pub role: MessageRole,
     /// Markdown from the assistant, plain text from the employee.
     pub text: String,
+    /// What the assistant asks with it. The text does not repeat them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub questions: Option<Vec<Question>>,
     pub attachments: Vec<Attachment>,
     pub created_at: Timestamp,
 }
