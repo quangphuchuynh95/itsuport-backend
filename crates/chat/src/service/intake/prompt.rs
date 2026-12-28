@@ -82,8 +82,8 @@ pub fn refusal(language: ReplyLanguage) -> &'static str {
              work, or is there something you need or would like to improve?"
         }
         ReplyLanguage::Vi => {
-            "Tôi chỉ có thể giúp bạn mô tả sự cố, yêu cầu hoặc ý tưởng cho dự án này. Có gì đang bị lỗi, hay bạn cần \
-             thêm hoặc muốn cải thiện điều gì không?"
+            "Tôi chỉ có thể giúp bạn mô tả sự cố, yêu cầu hoặc ý tưởng cho dự án này. \
+             Có gì đang bị lỗi, hay bạn cần thêm hoặc muốn cải thiện điều gì không?"
         }
     }
 }

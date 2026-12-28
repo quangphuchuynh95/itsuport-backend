@@ -10,6 +10,7 @@ pub mod events;
 pub mod http;
 pub mod jobs;
 pub mod mail;
+pub mod masking;
 pub mod middleware;
 pub mod page;
 pub mod rate_limit;

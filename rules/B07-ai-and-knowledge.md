@@ -24,6 +24,13 @@ Details: [product plan §11](../docs/product-plan.md#11-ai-and-knowledge-base). 
 
 - Screenshots and text logs are sent unless `ai.send_attachments` is off.
 - Send only the context needed: one project, without the URLs of its repositories. Never send credentials, unrelated conversations or unnecessary personal data.
+- `MaskedAi` wraps every provider in `src/state` and masks the text of each request with `core::masking`. There is no switch.
+  - Emails, phones, cards, IBANs, labelled citizen ids, IP and MAC addresses become placeholders like `[EMAIL_1]`. They are
+    put back into the reply and the ticket fields.
+  - Passwords, keys and tokens become `[SECRET]` and are never put back.
+  - The database and the chat keep the original text.
+- Masking does not cover screenshots, names, street addresses, passwords without a label, and a token that the size limit
+  cut in half. A four-part version number is taken for an IP address.
 - Reporting must work without the AI: the first message already creates the ticket, a failed generation is recorded, the
   employee can retry it with `generation.retry`, and can submit without it. Nothing retries it automatically.
 
