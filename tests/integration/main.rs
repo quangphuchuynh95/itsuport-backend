@@ -6,6 +6,7 @@ mod chat_failures;
 mod common;
 mod health;
 mod load;
+mod masking;
 mod operations;
 mod projects;
 mod rbac;

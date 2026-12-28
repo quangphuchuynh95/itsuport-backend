@@ -14,7 +14,7 @@ use itsuport_core::mail::{self, Mailer};
 use itsuport_core::rate_limit::RateLimiter;
 use itsuport_core::storage::{self, ObjectStorage};
 use itsuport_identity::{IdentityContext, IdentityServices};
-use itsuport_integrations::ai::{self, AiProvider};
+use itsuport_integrations::ai::{self, AiProvider, MaskedAi};
 use itsuport_knowledge::KnowledgeServices;
 use itsuport_projects::ProjectServices;
 use itsuport_taxonomy::TaxonomyServices;
@@ -64,7 +64,9 @@ pub struct AppState {
 
 impl AppState {
     #[must_use]
-    pub fn new(config: AppConfig, db: Db, adapters: Adapters) -> Self {
+    pub fn new(config: AppConfig, db: Db, mut adapters: Adapters) -> Self {
+        // Here and not in `ai::build`, so that every provider is masked, also one that a test brings.
+        adapters.ai = Arc::new(MaskedAi::new(adapters.ai));
         let config = Arc::new(config);
         let clock = Arc::clone(&adapters.clock);
         let jobs = JobQueue::new(clock.clone(), config.jobs.max_attempts);
