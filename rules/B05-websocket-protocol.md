@@ -21,6 +21,7 @@ the session ends. Every command declares its own permission.
 - Allocate `seq` from `conversations.latest_seq` in the write transaction that stores the change, the event, the command
   receipt and any job. `(conversation_id, seq)` is unique.
 - Wake the sockets only after the commit. An `ack` means committed, not that the AI has finished.
+- The `questions` of an assistant message are only in `message.created` and the snapshot, not in deltas.
 - `message.delta` is transient and has no `seq`. The committed `message.created` replaces it.
 
 ## 4. Commands

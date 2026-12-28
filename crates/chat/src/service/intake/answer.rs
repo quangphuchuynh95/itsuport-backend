@@ -11,9 +11,11 @@ use itsuport_taxonomy::TaxonomyKind;
 use itsuport_tickets::{Ticket, TicketProposal};
 use serde_json::Value;
 
-use super::extraction::{Choices, Extraction, Scope, schema};
+use super::extraction::{Choices, Extraction, NextStep, Scope, schema};
+use super::plan::Plan;
 use super::prompt::{HistoryMessage, extraction_prompt, refusal, reply_prompt};
-use crate::dto::{FailureCode, GenerationRef, MessageDelta};
+use super::questions::as_text;
+use crate::dto::{FailureCode, GenerationRef, MessageDelta, MessageRole, Question};
 use crate::repository::messages;
 use crate::service::ChatServices;
 
@@ -44,10 +46,22 @@ impl TurnError {
     }
 }
 
+/// What a turn gives to commit.
+#[derive(Debug, Default)]
+pub(super) struct Answer {
+    pub text: String,
+    pub questions: Vec<Question>,
+    /// The report has what the team needs.
+    pub submit: bool,
+}
+
+/// The messages for the AI, and the texts of all questions in them.
+type History = (Vec<HistoryMessage>, Vec<String>);
+
 impl ChatServices {
     /// Both calls to the AI. The proposal is stored at once, so it survives a failed reply. What is off topic gets a
     /// fixed text instead of the second call (rules/B07 §6).
-    pub(super) async fn answer(&self, conversation_id: &str, generation: &GenerationRef) -> Result<String, TurnError> {
+    pub(super) async fn answer(&self, conversation_id: &str, generation: &GenerationRef) -> Result<Answer, TurnError> {
         let context = &self.context;
         let app = &context.config.app;
         let ticket = self.ticket(conversation_id).await?;
@@ -59,7 +73,7 @@ impl ChatServices {
             categories: taxonomy.list(TaxonomyKind::Categories, None, true).await?,
             priorities: taxonomy.list(TaxonomyKind::Priorities, None, true).await?,
         };
-        let history = self.history(conversation_id).await?;
+        let (history, asked) = self.history(conversation_id).await?;
 
         let prompt = extraction_prompt(app, &project, &choices, history.clone(), &ticket);
         let extraction = self.extract(&prompt, &schema(&choices)).await?;
@@ -68,7 +82,10 @@ impl ChatServices {
                 .await?;
             if extraction.scope == Scope::OffTopic {
                 metrics::counter!("ai_off_topic_total").increment(1);
-                return Ok(refusal(extraction.reply_language).to_owned());
+                return Ok(Answer {
+                    text: refusal(extraction.reply_language).to_owned(),
+                    ..Answer::default()
+                });
             }
         } else {
             tracing::warn!(generation_id = %generation.generation_id, "the AI gave no usable ticket fields");
@@ -80,12 +97,16 @@ impl ChatServices {
             .knowledge
             .search(&project.summary.key, &question, context.config.knowledge.max_passages)
             .await?;
-        let extraction = extraction.as_ref();
-        let prompt = reply_prompt(app, &project, &choices, history, &ticket, extraction, &passages);
+        let plan = extraction.map(|extraction| Plan::new(&extraction, asked.iter().map(String::as_str)));
+        let prompt = reply_prompt(app, &project, &choices, history, &ticket, plan.as_ref(), &passages);
         let started = Instant::now();
         let text = self.stream_reply(conversation_id, generation, &prompt).await?;
         metrics::histogram!("ai_call_seconds", "call" => "reply").record(started.elapsed());
-        Ok(text)
+        Ok(Answer {
+            text,
+            submit: plan.as_ref().is_some_and(|plan| plan.next_step == NextStep::Submit),
+            questions: plan.map(|plan| plan.questions).unwrap_or_default(),
+        })
     }
 
     /// `None` when the answer does not fit the schema.
@@ -148,7 +169,7 @@ impl ChatServices {
     }
 
     /// The newest messages in order, with the files the AI may read.
-    async fn history(&self, conversation_id: &str) -> Result<Vec<HistoryMessage>, AppError> {
+    async fn history(&self, conversation_id: &str) -> Result<History, AppError> {
         let config = &self.context.config.ai;
         let rows = messages::newest(
             self.context.db.reader(),
@@ -160,20 +181,26 @@ impl ChatServices {
         let mut files = self.files(conversation_id).await?;
         let mut images = 0;
         let mut history = Vec::with_capacity(rows.len());
+        let mut asked = Vec::new();
         // Newest first, so that the newest images get the places.
         for row in rows {
+            let mut text = row.text;
+            if let Some(questions) = row.questions.filter(|_| row.role == MessageRole::Assistant) {
+                text = format!("{text}\n\n{}", as_text(&questions));
+                asked.extend(questions.0.into_iter().map(|question| question.text));
+            }
             let mut parts = Vec::new();
             for file in files.remove(&row.id).unwrap_or_default() {
                 parts.push(self.file_part(&file, &mut images).await?);
             }
             history.push(HistoryMessage {
                 role: row.role,
-                text: row.text,
+                text,
                 files: parts,
             });
         }
         history.reverse();
-        Ok(history)
+        Ok((history, asked))
     }
 
     /// A file as the AI sees it: the image, the beginning of a log, or only its name.

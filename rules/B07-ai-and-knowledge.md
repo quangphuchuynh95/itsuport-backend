@@ -56,3 +56,8 @@ Use the `fake` provider for the agent and the SDK's mock client for the adapter.
   can be generated. Such a turn changes only the category. In doubt a message is on topic; a wrong refusal is worse.
 - Tips are only for problems: at most three safe, reversible steps, from documents, then the project's context, then
   general knowledge, which is labelled as such.
+- `extract` also returns `next_step` and up to three `questions` with options. `Plan` decides what follows: `submit`, no valid
+  new question, or a wish for a person opens the report in the transaction that commits the reply. A failed or stopped reply, an
+  off-topic turn, `solved` and a newer message do not.
+- `questions::clean` drops blank, long and repeated questions, also those of earlier turns, so a report cannot be held back forever.
+- The reply asks nothing itself; the client shows the questions as a form and sends the answers as one normal message.

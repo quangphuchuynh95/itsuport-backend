@@ -202,21 +202,20 @@ impl TicketServices {
             .await
     }
 
-    /// Submits the report of an abandoned conversation. `None` when it is no longer collecting.
+    /// Submits a report without its reporter: the AI has what the team needs, or the conversation was abandoned.
+    /// `None` when it is no longer collecting.
     ///
     /// # Errors
     /// The database fails.
-    pub async fn submit_idle(
+    pub async fn submit_collecting(
         &self,
         tx: &mut SqliteConnection,
         conversation_id: &str,
+        actor: ActorKind,
     ) -> Result<Option<TicketChanged>, AppError> {
         let row = repository::find_by_conversation(&mut *tx, conversation_id).await?;
         match row.filter(|row| row.status == TicketStatus::Collecting) {
-            Some(row) => {
-                self.move_to(tx, row, TicketStatus::Open, (ActorKind::System, None))
-                    .await
-            }
+            Some(row) => self.move_to(tx, row, TicketStatus::Open, (actor, None)).await,
             None => Ok(None),
         }
     }

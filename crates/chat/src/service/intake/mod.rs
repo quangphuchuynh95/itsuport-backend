@@ -2,7 +2,9 @@
 
 mod answer;
 mod extraction;
+mod plan;
 mod prompt;
+mod questions;
 mod turn;
 
 #[cfg(test)]

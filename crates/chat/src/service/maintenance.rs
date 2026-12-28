@@ -2,6 +2,7 @@
 
 use itsuport_core::audit::{self, AuditEntry};
 use itsuport_core::error::AppError;
+use itsuport_tickets::ActorKind;
 use serde_json::json;
 use time::Duration;
 
@@ -24,7 +25,10 @@ impl ChatServices {
             if conversation.is_none_or(|conversation| conversation.last_message_at > before) {
                 continue;
             }
-            let event = context.tickets.submit_idle(&mut tx, &id).await?;
+            let event = context
+                .tickets
+                .submit_collecting(&mut tx, &id, ActorKind::System)
+                .await?;
             tx.commit().await?;
             if let Some(event) = &event {
                 context.tickets.committed(event);

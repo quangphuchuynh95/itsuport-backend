@@ -115,13 +115,24 @@ fn value_for(schema: &Value, texts: &[&str]) -> Value {
     }
 }
 
+/// The intake asks one question first. Later turns have none, so the report counts as complete.
+fn add_question(answer: &mut Value, texts: &[&str]) {
+    if texts.len() == 1 && answer.get("questions").is_some() {
+        answer["questions"] = json!([{
+            "text": "When did it start?",
+            "options": ["Today", "This week", "Earlier"],
+            "multiple": false,
+        }]);
+    }
+}
+
 fn reply(texts: &[&str]) -> String {
     let newest = texts.last().copied().unwrap_or_default();
     let quote: String = newest.chars().take(80).collect();
     if texts.len() > 1 {
-        format!("Thank you, I added “{quote}” to the report. Please check the summary and submit it.")
+        format!("Thank you, I added “{quote}” to the report.")
     } else {
-        format!("I noted “{quote}”. **When** did it start, and which device do you use?")
+        format!("I noted “{quote}”. Please answer **below**.")
     }
 }
 
@@ -134,7 +145,9 @@ impl AiProvider for FakeAi {
         }
         let texts = user_texts(prompt);
         obey(&texts)?;
-        Ok(value_for(schema, &texts))
+        let mut answer = value_for(schema, &texts);
+        add_question(&mut answer, &texts);
+        Ok(answer)
     }
 
     async fn stream_text(&self, prompt: &Prompt) -> Result<TextStream, AiError> {

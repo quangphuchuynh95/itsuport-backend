@@ -2,8 +2,10 @@
 
 use itsuport_taxonomy::TaxonomyEntry;
 use itsuport_tickets::{TicketContent, TicketProposal};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+
+use crate::dto::Question;
 
 /// The active entries the AI may choose from.
 #[derive(Debug, Clone, Default)]
@@ -31,6 +33,19 @@ pub enum ReplyLanguage {
     Vi,
 }
 
+/// What the report needs after this turn.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NextStep {
+    /// Answers of the employee.
+    #[default]
+    Ask,
+    /// Nothing: the team can start.
+    Submit,
+    /// Nothing: the employee says that the problem is gone.
+    Solved,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Extraction {
@@ -52,7 +67,8 @@ pub struct Extraction {
     /// Facts of the newest message that the current description lacks.
     pub new_facts: Option<String>,
     pub wants_human: bool,
-    pub ready_to_submit: bool,
+    pub next_step: NextStep,
+    pub questions: Vec<Question>,
 }
 
 fn one_of(entries: &[TaxonomyEntry]) -> Value {
@@ -70,6 +86,12 @@ pub fn schema(choices: &Choices) -> Value {
     let optional = json!({ "type": ["string", "null"] });
     let list = json!({ "type": "array", "items": { "type": "string" } });
     let flag = json!({ "type": "boolean" });
+    let question = json!({
+        "type": "object",
+        "required": ["text", "options", "multiple"],
+        "additionalProperties": false,
+        "properties": { "text": text, "options": list, "multiple": flag },
+    });
     let properties = json!({
         "scope": { "type": "string", "enum": ["on_topic", "off_topic"] },
         "reply_language": { "type": "string", "enum": ["en", "vi"] },
@@ -88,7 +110,8 @@ pub fn schema(choices: &Choices) -> Value {
         "missing_information": list,
         "new_facts": optional,
         "wants_human": flag,
-        "ready_to_submit": flag,
+        "next_step": { "type": "string", "enum": ["ask", "submit", "solved"] },
+        "questions": { "type": "array", "items": question },
     });
     let required: Vec<&String> = properties.as_object().into_iter().flat_map(|map| map.keys()).collect();
     json!({
