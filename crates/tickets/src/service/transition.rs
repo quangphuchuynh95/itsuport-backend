@@ -9,11 +9,11 @@ pub fn transition(
     actor: ActorKind,
     current: ResolutionOutcome,
 ) -> Option<ResolutionOutcome> {
-    use ActorKind::{Handler, Reporter, System};
+    use ActorKind::{Ai, Handler, Reporter, System};
     use ResolutionOutcome::{RequiresTeam, ResolvedByReporter, ResolvedByTeam, WorkaroundConfirmed};
     use TicketStatus::{Closed, Collecting, InProgress, Open, Resolved};
     match (from, to, actor) {
-        (Collecting, Open, Reporter | System) | (Resolved, Open, Reporter | Handler) | (Closed, Open, Handler) => {
+        (Collecting, Open, Reporter | Ai | System) | (Resolved, Open, Reporter | Handler) | (Closed, Open, Handler) => {
             Some(RequiresTeam)
         }
         (Collecting, Resolved, Reporter) => Some(WorkaroundConfirmed),

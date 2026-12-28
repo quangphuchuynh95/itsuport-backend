@@ -23,7 +23,7 @@ use crate::dto::{
 };
 
 #[rstest]
-#[case(TicketStatus::Collecting, TicketStatus::Open, &[ActorKind::Reporter, ActorKind::System])]
+#[case(TicketStatus::Collecting, TicketStatus::Open, &[ActorKind::Reporter, ActorKind::Ai, ActorKind::System])]
 #[case(TicketStatus::Collecting, TicketStatus::Resolved, &[ActorKind::Reporter])]
 #[case(TicketStatus::Collecting, TicketStatus::InProgress, &[])]
 #[case(TicketStatus::Open, TicketStatus::InProgress, &[ActorKind::Handler])]
@@ -177,7 +177,9 @@ impl Setup {
 
     async fn submit(&self, conversation_id: &str) -> anyhow::Result<()> {
         let mut tx = self.tickets.db.begin_write().await?;
-        self.tickets.submit_idle(&mut tx, conversation_id).await?;
+        self.tickets
+            .submit_collecting(&mut tx, conversation_id, ActorKind::System)
+            .await?;
         Ok(tx.commit().await?)
     }
 
