@@ -1520,9 +1520,11 @@ dependencies = [
  "futures-util",
  "http-body-util",
  "itsuport-migration",
+ "leakguard",
  "lettre",
  "metrics",
  "rand 0.10.5",
+ "regex",
  "rstest",
  "rust-s3",
  "secrecy",
@@ -1740,6 +1742,12 @@ name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
+
+[[package]]
+name = "leakguard"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d84e0f19be219a7b8bfe2e26545191ffe4a789b85e48c441a874d4e0dd7d4c81"
 
 [[package]]
 name = "left-right"
