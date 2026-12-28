@@ -199,7 +199,7 @@ async fn repositories_belong_to_one_project() -> anyhow::Result<()> {
         code(projects.delete_repository(&bob, &api.id).await),
         Some(ErrorCode::NotFound)
     );
-    assert_eq!(projects.get(&web).await?.repositories, [api.clone()]);
+    assert_eq!(projects.get(&web).await?.repositories, std::slice::from_ref(&api));
     projects.delete_repository(&admin(), &api.id).await?;
     assert!(projects.get(&web).await?.repositories.is_empty());
     Ok(())

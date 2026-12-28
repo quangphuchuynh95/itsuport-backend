@@ -43,6 +43,8 @@ pub struct Span {
 }
 
 type Detectors = Vec<Box<dyn Detector>>;
+/// Whether a labelled value counts as a secret.
+type Accepts = fn(&str) -> bool;
 
 static SECRETS: LazyLock<Detectors> = LazyLock::new(|| {
     vec![
@@ -178,7 +180,7 @@ fn secrets(text: &str, spans: &mut Vec<Span>) {
     for found in matches {
         add(found.start, found.end);
     }
-    let labelled: [(&Regex, fn(&str) -> bool); 5] = [
+    let labelled: [(&Regex, Accepts); 5] = [
         (&PASSWORDS, |_| true),
         (&TOKENS, |value| value.len() >= 16 || looks_random(value)),
         (&SENTENCES, looks_random),

@@ -62,6 +62,27 @@ pub struct AppState {
     pub chat: ChatServices,
 }
 
+fn identity(
+    config: &AppConfig,
+    db: &Db,
+    adapters: &Adapters,
+    jobs: &JobQueue,
+    limiter: &Arc<RateLimiter>,
+    hub: &ChatHub,
+) -> IdentityServices {
+    IdentityServices::new(IdentityContext {
+        db: db.clone(),
+        clock: adapters.clock.clone(),
+        jobs: jobs.clone(),
+        mailer: adapters.mailer.clone(),
+        limiter: limiter.clone(),
+        app: Arc::new(config.app.clone()),
+        config: config.auth.clone(),
+        catalog: modules::permissions(),
+        access_changed: Publisher::new(vec![Arc::new(hub.clone())]),
+    })
+}
+
 impl AppState {
     #[must_use]
     pub fn new(config: AppConfig, db: Db, mut adapters: Adapters) -> Self {
@@ -73,17 +94,7 @@ impl AppState {
         let limiter = Arc::new(RateLimiter::new(config.rate_limit.clone(), clock.clone()));
         // Chat listens to the modules below it, so its listeners exist before them (rules/B03 §5).
         let hub = ChatHub::new();
-        let identity = IdentityServices::new(IdentityContext {
-            db: db.clone(),
-            clock: clock.clone(),
-            jobs: jobs.clone(),
-            mailer: adapters.mailer.clone(),
-            limiter: limiter.clone(),
-            app: Arc::new(config.app.clone()),
-            config: config.auth.clone(),
-            catalog: modules::permissions(),
-            access_changed: Publisher::new(vec![Arc::new(hub.clone())]),
-        });
+        let identity = identity(&config, &db, &adapters, &jobs, &limiter, &hub);
         let projects = ProjectServices::new(
             db.clone(),
             clock.clone(),
