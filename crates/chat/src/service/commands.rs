@@ -67,7 +67,7 @@ impl ChatServices {
         context.limiter.check(Bucket::Message, &caller.id)?;
         let hash = payload_hash(&command)?;
         let mut tx = context.db.begin_write().await?;
-        let conversation = context.gate.owned(&mut *tx, conversation_id, &caller.id).await?;
+        let conversation = context.gate.owned(&mut *tx, conversation_id, caller).await?;
         if let Some((known, seq)) = events::receipt(&mut tx, conversation_id, command_id).await? {
             return if known == hash {
                 Ok(seq)
@@ -236,6 +236,7 @@ impl ChatServices {
         };
         let new = NewTicket {
             conversation_id: &conversation.id,
+            project_id: &conversation.project_id,
             reporter_id: &conversation.owner_id,
             area_id: conversation.area_id.clone(),
             title: first_title(&description),

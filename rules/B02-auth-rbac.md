@@ -38,9 +38,10 @@ and guards that every module uses are in `crates/core/src/auth`.
 - Every route and WebSocket command declares its permission. `GuardedRouter` accepts no route without a guard;
   `tests/integration/rbac.rs` checks every route and command against every permission.
 - `report.*` permissions also require ownership (`reporter_id` is the caller).
+- Everything that belongs to a project also needs [membership](B10-projects.md#2-access); admins see every project.
 - Never trust a user id, role or permission sent by the client.
 
 ## 6. Audit
 
-Invites, role and state changes, role edits and taxonomy edits write an `audit_log` row in the same
+Invites, role and state changes, role edits, project and taxonomy edits write an `audit_log` row in the same
 transaction, without message bodies or secrets.

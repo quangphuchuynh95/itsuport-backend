@@ -113,7 +113,13 @@ export type LoginRequest = { email: string, password: string, };
 /**
  * The signed-in user.
  */
-export type Me = { id: string, email: string, display_name: string, role_name: string, permissions: Array<string>, organization_name: string, };
+export type Me = { id: string, email: string, display_name: string, role_name: string, permissions: Array<string>, 
+/**
+ * Has the protected Admin role, which sees every project.
+ */
+is_admin: boolean, organization_name: string, };
+
+export type MemberInput = { user_id: string, };
 
 /**
  * A committed message.
@@ -140,7 +146,11 @@ export type MessageSend = { text: string, attachment_ids: Array<string>, };
 /**
  * Starts a report.
  */
-export type NewConversation = { area_id?: string, };
+export type NewConversation = { 
+/**
+ * An active project of the caller.
+ */
+project_id: string, area_id?: string, };
 
 /**
  * One page of a list.
@@ -151,7 +161,62 @@ export type Page<T> = { items: Array<T>,
  */
 next_cursor: string | null, };
 
+/**
+ * Everything that its managers see.
+ */
+export type Project = { 
+/**
+ * Markdown that the AI reads in every turn.
+ */
+context: string, sort_order: number, repositories: Array<Repository>, id: string, key: string, name: string, description: string, 
+/**
+ * New reports are possible.
+ */
+active: boolean, };
+
+export type ProjectInput = { 
+/**
+ * `a-z`, `0-9` and `-`. It names the folder of the project's documents and never changes.
+ */
+key: string, name: string, description?: string, context?: string, };
+
+/**
+ * A row of the admin list.
+ */
+export type ProjectOverview = { sort_order: number, repository_count: number, member_count: number, id: string, key: string, name: string, description: string, 
+/**
+ * New reports are possible.
+ */
+active: boolean, };
+
+/**
+ * What members see of a project.
+ */
+export type ProjectSummary = { id: string, key: string, name: string, description: string, 
+/**
+ * New reports are possible.
+ */
+active: boolean, };
+
+/**
+ * Absent keys keep their value. Only admins change `sort_order` and `active`.
+ */
+export type ProjectUpdate = { name?: string, description?: string, context?: string, sort_order?: number, active?: boolean, };
+
 export type ProtocolError = { code: ErrorCode, message: string, retryable: boolean, };
+
+export type Repository = { id: string, name: string, url: string, 
+/**
+ * Also given to the AI, unlike the URL.
+ */
+description: string, };
+
+export type RepositoryInput = { name: string, url: string, description?: string, };
+
+/**
+ * Absent keys keep their value.
+ */
+export type RepositoryUpdate = { name?: string, url?: string, description?: string, };
 
 export type ResolutionOutcome = "unknown" | "workaround_confirmed" | "requires_team" | "resolved_by_reporter" | "resolved_by_team";
 
@@ -198,7 +263,11 @@ export type StatusChange = { to: TicketStatus,
  */
 revision: number, };
 
-export type TaxonomyEntry = { id: string, name: string, 
+export type TaxonomyEntry = { id: string, 
+/**
+ * The project of an area. Null for the shared lists.
+ */
+project_id: string | null, name: string, 
 /**
  * Also given to the AI as a hint.
  */
@@ -219,7 +288,11 @@ is_urgent: boolean, };
 /**
  * A new entry. It is active; `is_default` moves the default to it.
  */
-export type TaxonomyInput = { name: string, description: string, sort_order?: number, is_default?: boolean, rank?: number, is_urgent?: boolean, };
+export type TaxonomyInput = { 
+/**
+ * Required for areas, refused for the shared lists.
+ */
+project_id?: string, name: string, description: string, sort_order?: number, is_default?: boolean, rank?: number, is_urgent?: boolean, };
 
 export type TaxonomyKind = "areas" | "categories" | "priorities";
 
@@ -232,7 +305,7 @@ export type Ticket = { reporter_email: string,
 /**
  * Fields that a person set and the AI leaves alone.
  */
-locked_fields: Array<string>, id: string, reference: string, conversation_id: string, status: TicketStatus, resolution_outcome: ResolutionOutcome, reporter_id: string, reporter_name: string, area_name: string | null, category_name: string | null, priority_name: string | null, is_urgent: boolean, revision: number, created_at: string, updated_at: string, title: string, description: string, area_id: string | null, category_id: string | null, priority_id: string | null, impact: string, environment: string | null, reproduction_steps: Array<string>, expected_behavior: string | null, actual_behavior: string | null, error_details: string | null, attempted_solutions: Array<string>, missing_information: Array<string>, };
+locked_fields: Array<string>, id: string, reference: string, conversation_id: string, status: TicketStatus, resolution_outcome: ResolutionOutcome, project_id: string, project_name: string, reporter_id: string, reporter_name: string, area_name: string | null, category_name: string | null, priority_name: string | null, is_urgent: boolean, revision: number, created_at: string, updated_at: string, title: string, description: string, area_id: string | null, category_id: string | null, priority_id: string | null, impact: string, environment: string | null, reproduction_steps: Array<string>, expected_behavior: string | null, actual_behavior: string | null, error_details: string | null, attempted_solutions: Array<string>, missing_information: Array<string>, };
 
 export type TicketAction = { ticket_id: string, 
 /**
@@ -268,7 +341,7 @@ export type TicketStatus = "collecting" | "open" | "in_progress" | "resolved" | 
 /**
  * A row of the list, a card of the board and an entry of the reporter's own list.
  */
-export type TicketSummary = { title: string, id: string, reference: string, conversation_id: string, status: TicketStatus, resolution_outcome: ResolutionOutcome, reporter_id: string, reporter_name: string, area_name: string | null, category_name: string | null, priority_name: string | null, is_urgent: boolean, revision: number, created_at: string, updated_at: string, };
+export type TicketSummary = { title: string, id: string, reference: string, conversation_id: string, status: TicketStatus, resolution_outcome: ResolutionOutcome, project_id: string, project_name: string, reporter_id: string, reporter_name: string, area_name: string | null, category_name: string | null, priority_name: string | null, is_urgent: boolean, revision: number, created_at: string, updated_at: string, };
 
 /**
  * A handler's edit. Absent keys keep their value; `null` clears.

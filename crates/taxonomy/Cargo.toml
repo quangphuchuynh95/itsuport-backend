@@ -12,11 +12,13 @@ serde_json.workspace = true
 sqlx.workspace = true
 ts-rs.workspace = true
 itsuport-core.workspace = true
+itsuport-projects.workspace = true
 
 [dev-dependencies]
 anyhow.workspace = true
 tempfile.workspace = true
 tokio.workspace = true
+itsuport-identity.workspace = true
 itsuport-migration.workspace = true
 
 [lints]

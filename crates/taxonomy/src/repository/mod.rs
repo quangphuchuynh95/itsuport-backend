@@ -17,23 +17,30 @@ fn table(kind: TaxonomyKind) -> &'static str {
 fn select(kind: TaxonomyKind) -> QueryBuilder<Sqlite> {
     let mut query = QueryBuilder::new("SELECT id, name, description, sort_order, active, ");
     query.push(match kind {
-        TaxonomyKind::Areas => "0 AS is_default, 0 AS rank, 0 AS is_urgent",
-        TaxonomyKind::Categories => "is_default, 0 AS rank, 0 AS is_urgent",
-        TaxonomyKind::Priorities => "is_default, rank, is_urgent",
+        TaxonomyKind::Areas => "project_id, 0 AS is_default, 0 AS rank, 0 AS is_urgent",
+        TaxonomyKind::Categories => "NULL AS project_id, is_default, 0 AS rank, 0 AS is_urgent",
+        TaxonomyKind::Priorities => "NULL AS project_id, is_default, rank, is_urgent",
     });
     query.push(" FROM ").push(table(kind));
     query
 }
 
+fn push_project(query: &mut QueryBuilder<Sqlite>, project_id: Option<&str>) {
+    if let Some(project_id) = project_id {
+        query.push(" AND project_id = ").push_bind(project_id.to_owned());
+    }
+}
+
+/// The entries of one project, or all of them without `project_id`.
 pub async fn list(
     executor: impl SqliteExecutor<'_>,
     kind: TaxonomyKind,
+    project_id: Option<&str>,
     only_active: bool,
 ) -> Result<Vec<TaxonomyEntry>, sqlx::Error> {
     let mut query = select(kind);
-    if only_active {
-        query.push(" WHERE active = 1");
-    }
+    query.push(" WHERE active >= ").push_bind(only_active);
+    push_project(&mut query, project_id);
     query.push(" ORDER BY sort_order, name");
     query.build_query_as().fetch_all(executor).await
 }
@@ -65,9 +72,14 @@ pub async fn clear_default(tx: &mut SqliteConnection, kind: TaxonomyKind) -> Res
     Ok(())
 }
 
-pub async fn next_sort_order(tx: &mut SqliteConnection, kind: TaxonomyKind) -> Result<i32, sqlx::Error> {
+pub async fn next_sort_order(
+    tx: &mut SqliteConnection,
+    kind: TaxonomyKind,
+    project_id: Option<&str>,
+) -> Result<i32, sqlx::Error> {
     let mut query = QueryBuilder::<Sqlite>::new("SELECT coalesce(max(sort_order) + 1, 0) FROM ");
-    query.push(table(kind));
+    query.push(table(kind)).push(" WHERE true");
+    push_project(&mut query, project_id);
     query.build_query_scalar().fetch_one(tx).await
 }
 
@@ -81,6 +93,9 @@ pub async fn save(
     let mut query = QueryBuilder::<Sqlite>::new("INSERT INTO ");
     query.push(table(kind));
     query.push(" (id, name, description, sort_order, active, created_at, updated_at");
+    if kind.is_per_project() {
+        query.push(", project_id");
+    }
     if kind.has_default() {
         query.push(", is_default");
     }
@@ -96,6 +111,9 @@ pub async fn save(
     values.push_bind(entry.active);
     values.push_bind(now);
     values.push_bind(now);
+    if kind.is_per_project() {
+        values.push_bind(entry.project_id.clone());
+    }
     if kind.has_default() {
         values.push_bind(entry.is_default);
     }

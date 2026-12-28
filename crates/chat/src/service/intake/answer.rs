@@ -9,9 +9,10 @@ use itsuport_core::error::AppError;
 use itsuport_integrations::ai::{AiError, Part, Prompt};
 use itsuport_taxonomy::TaxonomyKind;
 use itsuport_tickets::{Ticket, TicketProposal};
+use serde_json::Value;
 
-use super::extraction::{Choices, Extraction, schema};
-use super::prompt::{HistoryMessage, extraction_prompt, reply_prompt};
+use super::extraction::{Choices, Extraction, Scope, schema};
+use super::prompt::{HistoryMessage, extraction_prompt, refusal, reply_prompt};
 use crate::dto::{FailureCode, GenerationRef, MessageDelta};
 use crate::repository::messages;
 use crate::service::ChatServices;
@@ -44,38 +45,30 @@ impl TurnError {
 }
 
 impl ChatServices {
-    /// Both calls to the AI. The proposal is stored at once, so it survives a failed reply.
+    /// Both calls to the AI. The proposal is stored at once, so it survives a failed reply. What is off topic gets a
+    /// fixed text instead of the second call (rules/B07 §6).
     pub(super) async fn answer(&self, conversation_id: &str, generation: &GenerationRef) -> Result<String, TurnError> {
         let context = &self.context;
         let app = &context.config.app;
+        let ticket = self.ticket(conversation_id).await?;
+        let project = context.projects.get(&ticket.header.project_id).await?;
+        let project_id = Some(project.summary.id.as_str());
+        let taxonomy = &context.taxonomy;
         let choices = Choices {
-            areas: context.taxonomy.list(TaxonomyKind::Areas, true).await?,
-            categories: context.taxonomy.list(TaxonomyKind::Categories, true).await?,
-            priorities: context.taxonomy.list(TaxonomyKind::Priorities, true).await?,
+            areas: taxonomy.list(TaxonomyKind::Areas, project_id, true).await?,
+            categories: taxonomy.list(TaxonomyKind::Categories, None, true).await?,
+            priorities: taxonomy.list(TaxonomyKind::Priorities, None, true).await?,
         };
         let history = self.history(conversation_id).await?;
-        let ticket = self.ticket(conversation_id).await?;
 
-        let prompt = extraction_prompt(app, &choices, history.clone(), &ticket);
-        let started = Instant::now();
-        let extracted = context.ai.extract(&prompt, &schema(&choices)).await;
-        metrics::histogram!("ai_call_seconds", "call" => "extract").record(started.elapsed());
-        let extraction = match extracted {
-            Ok(value) => serde_json::from_value::<Extraction>(value).ok(),
-            // The reply can still help, and the next turn extracts again.
-            Err(AiError::BadAnswer(_)) => None,
-            Err(error) => return Err(error.into()),
-        };
+        let prompt = extraction_prompt(app, &project, &choices, history.clone(), &ticket);
+        let extraction = self.extract(&prompt, &schema(&choices)).await?;
         if let Some(extraction) = &extraction {
-            let proposal = TicketProposal::from(extraction.clone());
-            let mut tx = context.db.begin_write().await?;
-            let event = context
-                .tickets
-                .apply_proposal(&mut tx, conversation_id, proposal)
+            self.propose(conversation_id, extraction.proposal(&ticket.content))
                 .await?;
-            tx.commit().await?;
-            if let Some(event) = &event {
-                context.tickets.committed(event);
+            if extraction.scope == Scope::OffTopic {
+                metrics::counter!("ai_off_topic_total").increment(1);
+                return Ok(refusal(extraction.reply_language).to_owned());
             }
         } else {
             tracing::warn!(generation_id = %generation.generation_id, "the AI gave no usable ticket fields");
@@ -85,13 +78,41 @@ impl ChatServices {
         let question = format!("{} {}", ticket.content.title, ticket.content.description);
         let passages = context
             .knowledge
-            .search(&question, context.config.knowledge.max_passages)
+            .search(&project.summary.key, &question, context.config.knowledge.max_passages)
             .await?;
-        let prompt = reply_prompt(app, &choices, history, &ticket, extraction.as_ref(), &passages);
+        let extraction = extraction.as_ref();
+        let prompt = reply_prompt(app, &project, &choices, history, &ticket, extraction, &passages);
         let started = Instant::now();
         let text = self.stream_reply(conversation_id, generation, &prompt).await?;
         metrics::histogram!("ai_call_seconds", "call" => "reply").record(started.elapsed());
         Ok(text)
+    }
+
+    /// `None` when the answer does not fit the schema.
+    async fn extract(&self, prompt: &Prompt, schema: &Value) -> Result<Option<Extraction>, TurnError> {
+        let started = Instant::now();
+        let extracted = self.context.ai.extract(prompt, schema).await;
+        metrics::histogram!("ai_call_seconds", "call" => "extract").record(started.elapsed());
+        match extracted {
+            Ok(value) => Ok(serde_json::from_value(value).ok()),
+            // The reply can still help, and the next turn extracts again.
+            Err(AiError::BadAnswer(_)) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    async fn propose(&self, conversation_id: &str, proposal: TicketProposal) -> Result<(), AppError> {
+        let context = &self.context;
+        let mut tx = context.db.begin_write().await?;
+        let event = context
+            .tickets
+            .apply_proposal(&mut tx, conversation_id, proposal)
+            .await?;
+        tx.commit().await?;
+        if let Some(event) = &event {
+            context.tickets.committed(event);
+        }
+        Ok(())
     }
 
     async fn stream_reply(

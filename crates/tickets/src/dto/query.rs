@@ -2,6 +2,7 @@
 
 use itsuport_core::clock::Timestamp;
 use itsuport_core::error::AppError;
+use itsuport_projects::ProjectScope;
 use serde::Deserialize;
 use serde::de::IntoDeserializer;
 use serde::de::value::Error;
@@ -33,6 +34,7 @@ pub enum SortOrder {
 pub struct TicketQuery {
     /// Comma-separated. Default: everything except `collecting`.
     pub status: Option<String>,
+    pub project_id: Option<String>,
     pub area_id: Option<String>,
     pub category_id: Option<String>,
     pub priority_id: Option<String>,
@@ -51,6 +53,7 @@ pub struct TicketQuery {
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BoardQuery {
+    pub project_id: Option<String>,
     pub area_id: Option<String>,
     pub category_id: Option<String>,
     pub priority_id: Option<String>,
@@ -68,6 +71,9 @@ pub struct ReporterQuery {
 #[derive(Debug, Clone, Default)]
 pub struct TicketFilter {
     pub statuses: Vec<TicketStatus>,
+    /// What the caller may see. The default is nothing.
+    pub scope: ProjectScope,
+    pub project_id: Option<String>,
     pub area_id: Option<String>,
     pub category_id: Option<String>,
     pub priority_id: Option<String>,
@@ -79,7 +85,7 @@ pub struct TicketFilter {
 }
 
 impl TicketQuery {
-    pub fn filter(&self) -> Result<TicketFilter, AppError> {
+    pub fn filter(&self, scope: ProjectScope) -> Result<TicketFilter, AppError> {
         let statuses = match self.status.as_deref().filter(|text| !text.is_empty()) {
             None => TicketStatus::BOARD.to_vec(),
             Some(text) => text
@@ -90,6 +96,8 @@ impl TicketQuery {
         };
         Ok(TicketFilter {
             statuses,
+            scope,
+            project_id: self.project_id.clone(),
             area_id: self.area_id.clone(),
             category_id: self.category_id.clone(),
             priority_id: self.priority_id.clone(),

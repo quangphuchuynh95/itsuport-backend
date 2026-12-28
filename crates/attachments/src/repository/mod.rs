@@ -9,12 +9,14 @@ use crate::dto::Attachment;
 pub struct AttachmentRow {
     #[sqlx(flatten)]
     pub file: Attachment,
+    pub conversation_id: String,
     pub owner_id: String,
     pub message_id: Option<String>,
     pub object_key: String,
 }
 
-const SELECT: &str = "SELECT id, file_name, content_type, size_bytes, owner_id, message_id, object_key
+const SELECT: &str = "SELECT id, file_name, content_type, size_bytes, conversation_id, owner_id, message_id,
+                             object_key
                       FROM attachments WHERE state = 'stored' AND ";
 
 #[derive(Debug)]

@@ -13,9 +13,29 @@ pub struct Choices {
     pub priorities: Vec<TaxonomyEntry>,
 }
 
+/// Whether the newest messages belong to a report at all.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Scope {
+    #[default]
+    OnTopic,
+    OffTopic,
+}
+
+/// The language of the fixed texts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReplyLanguage {
+    #[default]
+    En,
+    Vi,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Extraction {
+    pub scope: Scope,
+    pub reply_language: ReplyLanguage,
     pub title: String,
     pub description: String,
     pub area_id: Option<String>,
@@ -51,6 +71,8 @@ pub fn schema(choices: &Choices) -> Value {
     let list = json!({ "type": "array", "items": { "type": "string" } });
     let flag = json!({ "type": "boolean" });
     let properties = json!({
+        "scope": { "type": "string", "enum": ["on_topic", "off_topic"] },
+        "reply_language": { "type": "string", "enum": ["en", "vi"] },
         "title": text,
         "description": text,
         "area_id": one_of(&choices.areas),
@@ -75,6 +97,22 @@ pub fn schema(choices: &Choices) -> Value {
         "additionalProperties": false,
         "properties": properties,
     })
+}
+
+impl Extraction {
+    /// What of it the ticket gets. An off-topic turn changes only the category and leaves `current` as it is.
+    pub fn proposal(&self, current: &TicketContent) -> TicketProposal {
+        match self.scope {
+            Scope::OnTopic => self.clone().into(),
+            Scope::OffTopic => TicketProposal {
+                content: TicketContent {
+                    category_id: self.category_id.clone(),
+                    ..current.clone()
+                },
+                new_facts: None,
+            },
+        }
+    }
 }
 
 impl From<Extraction> for TicketProposal {

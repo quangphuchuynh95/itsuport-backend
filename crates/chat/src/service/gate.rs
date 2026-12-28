@@ -4,10 +4,12 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use itsuport_attachments::ConversationAccess;
+use itsuport_core::auth::CurrentUser;
 use itsuport_core::clock::{Clock, Timestamp};
 use itsuport_core::config::ChatConfig;
 use itsuport_core::db::Db;
 use itsuport_core::error::{AppError, ErrorCode};
+use itsuport_projects::ProjectServices;
 use sqlx::SqliteExecutor;
 use time::Duration;
 
@@ -17,15 +19,17 @@ use crate::repository::conversations::{self, ConversationRow};
 pub struct ConversationGate {
     db: Db,
     clock: Arc<dyn Clock>,
+    projects: ProjectServices,
     close_after: Duration,
 }
 
 impl ConversationGate {
     #[must_use]
-    pub fn new(db: Db, clock: Arc<dyn Clock>, config: &ChatConfig) -> Self {
+    pub fn new(db: Db, clock: Arc<dyn Clock>, projects: ProjectServices, config: &ChatConfig) -> Self {
         Self {
             db,
             clock,
+            projects,
             close_after: Duration::days(config.close_after_days),
         }
     }
@@ -45,23 +49,37 @@ impl ConversationGate {
         Ok(())
     }
 
-    /// The conversation, if `user_id` owns it. Otherwise it does not exist for them.
+    /// The conversation, if the caller owns it and still sees its project. Otherwise it does not exist for them.
     pub(crate) async fn owned(
         &self,
         executor: impl SqliteExecutor<'_>,
         id: &str,
-        user_id: &str,
+        caller: &CurrentUser,
     ) -> Result<ConversationRow, AppError> {
         let row = conversations::find(executor, id).await?;
-        row.filter(|row| row.owner_id == user_id)
-            .ok_or_else(|| ErrorCode::NotFound.into())
+        let row = row.filter(|row| row.owner_id == caller.id).ok_or(ErrorCode::NotFound)?;
+        self.check_scope(&row, caller).await?;
+        Ok(row)
+    }
+
+    async fn check_scope(&self, row: &ConversationRow, caller: &CurrentUser) -> Result<(), AppError> {
+        if self.projects.scope(caller).await?.contains(&row.project_id) {
+            Ok(())
+        } else {
+            Err(ErrorCode::NotFound.into())
+        }
     }
 }
 
 #[async_trait]
 impl ConversationAccess for ConversationGate {
-    async fn check_upload(&self, conversation_id: &str, user_id: &str) -> Result<(), AppError> {
-        let conversation = self.owned(self.db.reader(), conversation_id, user_id).await?;
+    async fn check_upload(&self, conversation_id: &str, caller: &CurrentUser) -> Result<(), AppError> {
+        let conversation = self.owned(self.db.reader(), conversation_id, caller).await?;
         self.check_open(&conversation)
+    }
+
+    async fn check_project(&self, conversation_id: &str, caller: &CurrentUser) -> Result<(), AppError> {
+        let row = conversations::find(self.db.reader(), conversation_id).await?;
+        self.check_scope(&row.ok_or(ErrorCode::NotFound)?, caller).await
     }
 }

@@ -31,10 +31,12 @@ pub struct Message {
 }
 
 /// Starts a report.
-#[derive(Debug, Default, Deserialize, TS)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Debug, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
 #[ts(optional_fields)]
 pub struct NewConversation {
+    /// An active project of the caller.
+    pub project_id: String,
     pub area_id: Option<String>,
 }
 

@@ -30,8 +30,12 @@ const DELETE_BATCH: u32 = 500;
 #[async_trait]
 pub trait ConversationAccess: Send + Sync + Debug {
     /// # Errors
-    /// `not_found` unless the user owns the conversation, `chat_closed` when it takes no more files.
-    async fn check_upload(&self, conversation_id: &str, user_id: &str) -> Result<(), AppError>;
+    /// `not_found` unless the caller owns the conversation, `chat_closed` when it takes no more files.
+    async fn check_upload(&self, conversation_id: &str, caller: &CurrentUser) -> Result<(), AppError>;
+
+    /// # Errors
+    /// `not_found` unless the caller may see the project of the conversation.
+    async fn check_project(&self, conversation_id: &str, caller: &CurrentUser) -> Result<(), AppError>;
 }
 
 /// The state of the attachment routes and the public API of the module.
@@ -74,7 +78,7 @@ impl AttachmentServices {
         content: Bytes,
     ) -> Result<Attachment, AppError> {
         self.limiter.check_both(Bucket::Upload, &caller.id, ip)?;
-        self.access.check_upload(conversation_id, &caller.id).await?;
+        self.access.check_upload(conversation_id, caller).await?;
         if content.len() > self.config.max_upload_bytes {
             return Err(ErrorCode::PayloadTooLarge.into());
         }
@@ -122,7 +126,7 @@ impl AttachmentServices {
         Ok(file)
     }
 
-    /// The file for its owner or for handlers. Anyone else learns nothing about it.
+    /// The file for its owner or for handlers, if the project is theirs. Anyone else learns nothing about it.
     pub(crate) async fn download(
         &self,
         caller: &CurrentUser,
@@ -135,6 +139,7 @@ impl AttachmentServices {
         if !is_owner && !caller.can(TICKET_VIEW_ALL) {
             return Err(ErrorCode::NotFound.into());
         }
+        self.access.check_project(&row.conversation_id, caller).await?;
         let stream = self.storage.get(&row.object_key).await?;
         Ok((row.file, stream))
     }

@@ -17,7 +17,10 @@ async fn every_route_asks_for_its_permission() -> anyhow::Result<()> {
     let routes = api.iter().map(|route| ("/api/v1", route));
     let mut checked = 0;
     for (prefix, route) in routes.chain(sockets.iter().map(|route| ("/ws/v1", route))) {
-        let path = format!("{prefix}{}", route.path.replace("{id}", "unknown"));
+        let path = format!(
+            "{prefix}{}",
+            route.path.replace("{id}", "unknown").replace("{user_id}", "unknown")
+        );
         let label = format!("{} {path}", route.method);
         let call = async |permissions: Option<&[&str]>| -> anyhow::Result<u16> {
             let user = match permissions {

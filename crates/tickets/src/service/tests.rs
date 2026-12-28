@@ -10,6 +10,7 @@ use itsuport_core::jobs::JobQueue;
 use itsuport_core::mail::LogMailer;
 use itsuport_core::rate_limit::RateLimiter;
 use itsuport_identity::IdentityContext;
+use itsuport_projects::ProjectServices;
 use rstest::rstest;
 use sqlx::SqliteConnection;
 
@@ -122,13 +123,17 @@ impl Setup {
             "INSERT INTO users SELECT value, value || '@example.com', value, '00000000-0000-7000-8000-000000000002',
                     'active', '2026-12-24T00:00:00.000Z', '2026-12-24T00:00:00.000Z'
                      FROM json_each('[\"ann\", \"bob\"]');
-             INSERT INTO conversations (id, owner_id, idempotency_key, created_at, last_message_at)
-             SELECT value, 'ann', value, '', '' FROM json_each('[\"c1\", \"c2\", \"c3\", \"c4\", \"c5\"]');
+             INSERT INTO projects VALUES ('p1', 'web', 'Web', '', '', 0, 1, '', ''),
+                 ('p2', 'app', 'App', '', '', 1, 1, '', '');
+             INSERT INTO project_members SELECT 'p1', id, '' FROM users;
+             INSERT INTO conversations (id, owner_id, project_id, idempotency_key, created_at, last_message_at)
+             SELECT value, 'ann', 'p1', value, '', '' FROM json_each('[\"c1\", \"c2\", \"c3\", \"c4\", \"c5\"]');
              INSERT INTO priorities VALUES
                  ('high', 'High', '', 1, 1, 0, 9, 1, '2026-12-24T00:00:00.000Z', '2026-12-24T00:00:00.000Z');
              INSERT INTO areas VALUES
-                 ('web', 'Web', '', 0, 1, '2026-12-24T00:00:00.000Z', '2026-12-24T00:00:00.000Z'),
-                 ('old', 'Old', '', 1, 0, '2026-12-24T00:00:00.000Z', '2026-12-24T00:00:00.000Z');",
+                 ('web', 'p1', 'Web', '', 0, 1, '2026-12-24T00:00:00.000Z', '2026-12-24T00:00:00.000Z'),
+                 ('old', 'p1', 'Old', '', 1, 0, '2026-12-24T00:00:00.000Z', '2026-12-24T00:00:00.000Z'),
+                 ('other', 'p2', 'Other', '', 0, 1, '2026-12-24T00:00:00.000Z', '2026-12-24T00:00:00.000Z');",
         )
         .execute(db.writer())
         .await?;
@@ -145,10 +150,11 @@ impl Setup {
             access_changed: Publisher::default(),
         });
         let events = Arc::new(Recorder::default());
-        let taxonomy = TaxonomyServices::new(db.clone(), clock.clone());
+        let projects = ProjectServices::new(db.clone(), clock.clone(), identity.clone(), Publisher::default());
+        let taxonomy = TaxonomyServices::new(db.clone(), clock.clone(), projects.clone());
         let publisher = Publisher::new(vec![events.clone() as Arc<dyn Subscriber<TicketChanged>>]);
         Ok(Self {
-            tickets: TicketServices::new(db, clock, identity, taxonomy, publisher, "IT".to_owned()),
+            tickets: TicketServices::new(db, clock, identity, projects, taxonomy, publisher, "IT".to_owned()),
             events,
             _folder: folder,
         })
@@ -158,6 +164,7 @@ impl Setup {
         let mut tx = self.tickets.db.begin_write().await?;
         let new = NewTicket {
             conversation_id,
+            project_id: "p1",
             reporter_id: "ann",
             area_id: area.map(str::to_owned),
             title: title.to_owned(),
@@ -188,6 +195,7 @@ fn user(id: &str, permissions: &[&str]) -> CurrentUser {
         id: id.to_owned(),
         session_id: String::new(),
         permissions: permissions.iter().map(|&key| key.to_owned()).collect::<BTreeSet<_>>(),
+        is_admin: false,
     }
 }
 
@@ -244,6 +252,10 @@ async fn handler_edits_lock_fields_and_stale_revisions_change_nothing() -> anyho
             ErrorCode::InvalidPayload,
         ),
         (
+            serde_json::json!({ "revision": 2, "area_id": "other" }),
+            ErrorCode::InvalidPayload,
+        ),
+        (
             serde_json::json!({ "revision": 2, "title": " " }),
             ErrorCode::InvalidPayload,
         ),
@@ -273,6 +285,48 @@ async fn others_do_not_see_a_ticket() -> anyhow::Result<()> {
         let refused = setup.tickets.get(&stranger, &id).await.map(|_| ());
         assert_eq!(refused.map_err(|error| error.code()), Err(ErrorCode::NotFound));
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_project_hides_its_tickets_from_everyone_outside() -> anyhow::Result<()> {
+    let setup = Setup::new().await?;
+    let id = setup.create("c1", "VPN", None).await?;
+    setup.submit("c1").await?;
+    sqlx::query("DELETE FROM project_members WHERE project_id = 'p1'")
+        .execute(setup.tickets.db.writer())
+        .await?;
+    let ann = user("ann", &["report.view_own"]);
+    let admin = CurrentUser {
+        is_admin: true,
+        ..handler()
+    };
+    for (caller, seen) in [(&handler(), 0), (&ann, 0), (&admin, 1)] {
+        assert_eq!(
+            setup.tickets.get(caller, &id).await.is_ok(),
+            seen == 1,
+            "{}",
+            caller.is_admin
+        );
+        assert_eq!(setup.tickets.activity(caller, &id, None, None).await.is_ok(), seen == 1);
+        assert_eq!(
+            setup.tickets.list(caller, TicketQuery::default()).await?.items.len(),
+            seen
+        );
+        let board = setup.tickets.board(caller, BoardQuery::default()).await?;
+        assert_eq!(board.columns[0].total as usize, seen);
+        assert_eq!(setup.tickets.reporters(caller, None).await?.len(), seen);
+    }
+    assert_eq!(setup.tickets.list_own(&ann, None, None).await?.items.len(), 0);
+    assert_eq!(
+        setup.move_to(&id, TicketStatus::InProgress, 2).await,
+        Err(ErrorCode::NotFound)
+    );
+    let other = TicketQuery {
+        project_id: Some("p2".to_owned()),
+        ..TicketQuery::default()
+    };
+    assert_eq!(setup.tickets.list(&admin, other).await?.items.len(), 0);
     Ok(())
 }
 
@@ -325,7 +379,7 @@ async fn lists_sort_and_page() -> anyhow::Result<()> {
                 limit: Some(1),
                 ..TicketQuery::default()
             };
-            let page = setup.tickets.list(query).await?;
+            let page = setup.tickets.list(&handler(), query).await?;
             titles.extend(page.items.into_iter().map(|ticket| ticket.title));
             cursor = page.next_cursor;
             if cursor.is_none() {
@@ -352,20 +406,27 @@ async fn lists_filter_and_search() -> anyhow::Result<()> {
             q: Some(text.to_owned()),
             ..TicketQuery::default()
         };
-        assert_eq!(setup.tickets.list(query).await?.items.len(), expected, "{text}");
+        assert_eq!(
+            setup.tickets.list(&handler(), query).await?.items.len(),
+            expected,
+            "{text}"
+        );
     }
     let collecting = TicketQuery {
         status: Some("collecting".to_owned()),
         ..TicketQuery::default()
     };
-    assert_eq!(setup.tickets.list(collecting).await?.items.len(), 1);
+    assert_eq!(setup.tickets.list(&handler(), collecting).await?.items.len(), 1);
     let unknown = TicketQuery {
         status: Some("nope".to_owned()),
         ..TicketQuery::default()
     };
-    assert!(setup.tickets.list(unknown).await.is_err());
-    assert_eq!(setup.tickets.reporters(Some("AN")).await?.len(), 1);
-    assert_eq!(setup.tickets.list_own("ann", None, None).await?.items.len(), 5);
+    assert!(setup.tickets.list(&handler(), unknown).await.is_err());
+    assert_eq!(setup.tickets.reporters(&handler(), Some("AN")).await?.len(), 1);
+    assert_eq!(
+        setup.tickets.list_own(&user("ann", &[]), None, None).await?.items.len(),
+        5
+    );
     Ok(())
 }
 
@@ -386,7 +447,7 @@ async fn the_board_has_four_columns_and_moves_follow_the_table() -> anyhow::Resu
     );
     assert_eq!(setup.move_to(&id, TicketStatus::Resolved, 3).await, Ok(4));
     assert_eq!(setup.move_to(&id, TicketStatus::Closed, 4).await, Ok(5));
-    let board = setup.tickets.board(BoardQuery::default()).await?;
+    let board = setup.tickets.board(&handler(), BoardQuery::default()).await?;
     let totals: Vec<_> = board
         .columns
         .iter()

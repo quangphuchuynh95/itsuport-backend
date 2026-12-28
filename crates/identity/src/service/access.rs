@@ -52,6 +52,7 @@ impl Authenticator for SessionAuthenticator {
             id: session.user_id,
             session_id: session.id,
             permissions,
+            is_admin: session.is_protected,
         }))
     }
 }

@@ -38,6 +38,7 @@ impl AuthService {
             display_name: user.display_name,
             role_name: user.role_name,
             permissions: caller.permissions.iter().cloned().collect(),
+            is_admin: caller.is_admin,
             organization_name: self.context.app.organization_name.clone(),
         })
     }

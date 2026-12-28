@@ -36,7 +36,7 @@ pub async fn upgrade(
     if !origin_allowed(&headers, &context.config.app) {
         return Err(ErrorCode::Forbidden.into());
     }
-    context.gate.owned(context.db.reader(), &id, &caller.id).await?;
+    context.gate.owned(context.db.reader(), &id, &caller).await?;
     let upgrade = upgrade.map_err(|_| ErrorCode::InvalidPayload)?;
     if !offers_protocol(&headers) {
         return Err(AppError::field("Sec-WebSocket-Protocol"));

@@ -7,6 +7,8 @@ use sqlx::{FromRow, SqliteConnection, SqlitePool};
 #[derive(Debug, Clone, FromRow)]
 pub struct DocumentRow {
     pub source: String,
+    /// The key of the only project that the document is for. `None`: it is for every project.
+    pub folder: Option<String>,
     pub title: String,
     pub version: String,
     pub updated_at: Timestamp,
@@ -22,7 +24,7 @@ pub struct Passage {
 }
 
 pub async fn list(pool: &SqlitePool) -> Result<Vec<DocumentRow>, sqlx::Error> {
-    sqlx::query_as("SELECT source, title, version, updated_at FROM knowledge_documents ORDER BY source")
+    sqlx::query_as("SELECT source, folder, title, version, updated_at FROM knowledge_documents ORDER BY source")
         .fetch_all(pool)
         .await
 }
@@ -44,10 +46,12 @@ pub async fn replace(
     delete(&mut *tx, &document.source).await?;
     let id = new_id();
     sqlx::query(
-        "INSERT INTO knowledge_documents (id, source, title, text, version, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO knowledge_documents (id, source, folder, title, text, version, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&id)
     .bind(&document.source)
+    .bind(&document.folder)
     .bind(&document.title)
     .bind(text)
     .bind(&document.version)
@@ -73,16 +77,24 @@ pub async fn delete(tx: &mut SqliteConnection, source: &str) -> Result<(), sqlx:
     Ok(())
 }
 
-/// The best passages for an FTS5 expression. A match in the heading weighs more.
-pub async fn search(pool: &SqlitePool, expression: &str, limit: u32) -> Result<Vec<Passage>, sqlx::Error> {
+/// The best passages for an FTS5 expression, from shared documents and those of one project. A match in the heading
+/// weighs more.
+pub async fn search(
+    pool: &SqlitePool,
+    project_key: &str,
+    expression: &str,
+    limit: u32,
+) -> Result<Vec<Passage>, sqlx::Error> {
     sqlx::query_as(
         "SELECT d.title, d.source, p.heading, p.text
          FROM knowledge_passages_fts f
          JOIN knowledge_passages p ON p.id = f.rowid
          JOIN knowledge_documents d ON d.id = p.document_id
-         WHERE knowledge_passages_fts MATCH ? ORDER BY bm25(knowledge_passages_fts, 3.0, 1.0) LIMIT ?",
+         WHERE knowledge_passages_fts MATCH ? AND (d.folder IS NULL OR d.folder = ?)
+         ORDER BY bm25(knowledge_passages_fts, 3.0, 1.0) LIMIT ?",
     )
     .bind(expression)
+    .bind(project_key)
     .bind(limit)
     .fetch_all(pool)
     .await

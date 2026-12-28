@@ -25,23 +25,27 @@ pub struct PageQuery {
 
 pub async fn list(
     State(services): Services,
+    caller: CurrentUser,
     Params(query): Params<TicketQuery>,
 ) -> Result<axum::Json<Page<TicketSummary>>, AppError> {
-    services.list(query).await.map(axum::Json)
+    services.list(&caller, query).await.map(axum::Json)
 }
 
 pub async fn board(
     State(services): Services,
+    caller: CurrentUser,
     Params(query): Params<BoardQuery>,
 ) -> Result<axum::Json<TicketBoard>, AppError> {
-    services.board(query).await.map(axum::Json)
+    services.board(&caller, query).await.map(axum::Json)
 }
 
 pub async fn reporters(
     State(services): Services,
+    caller: CurrentUser,
     Params(query): Params<ReporterQuery>,
 ) -> Result<axum::Json<Vec<UserName>>, AppError> {
-    services.reporters(query.q.as_deref()).await.map(axum::Json)
+    let reporters = services.reporters(&caller, query.q.as_deref()).await?;
+    Ok(axum::Json(reporters))
 }
 
 pub async fn detail(

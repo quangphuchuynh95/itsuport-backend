@@ -1,6 +1,7 @@
 //! The filtered, sorted and paged list.
 
 use itsuport_core::page::Cursor;
+use itsuport_projects::ProjectScope;
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 
 use super::{COLUMNS, TicketRow};
@@ -60,6 +61,18 @@ fn match_expression(text: &str) -> Option<String> {
     (!words.is_empty()).then(|| words.join(" "))
 }
 
+/// Only tickets of these projects.
+fn push_scope(query: &mut QueryBuilder<Sqlite>, scope: &ProjectScope) {
+    if let ProjectScope::Only(ids) = scope {
+        query.push(" AND project_id IN (");
+        let mut list = query.separated(", ");
+        for id in ids {
+            list.push_bind(id.clone());
+        }
+        query.push(")");
+    }
+}
+
 fn push_filter(query: &mut QueryBuilder<Sqlite>, filter: &TicketFilter) {
     query.push(" WHERE status IN (");
     let mut statuses = query.separated(", ");
@@ -67,7 +80,9 @@ fn push_filter(query: &mut QueryBuilder<Sqlite>, filter: &TicketFilter) {
         statuses.push_bind(status);
     }
     query.push(")");
+    push_scope(query, &filter.scope);
     let ids = [
+        (" AND project_id = ", &filter.project_id),
         (" AND area_id = ", &filter.area_id),
         (" AND category_id = ", &filter.category_id),
         (" AND priority_id = ", &filter.priority_id),
@@ -129,10 +144,10 @@ pub async fn count(pool: &SqlitePool, filter: &TicketFilter) -> Result<u32, sqlx
     query.build_query_scalar().fetch_one(pool).await
 }
 
-/// Everyone who has reported something that is past collecting.
-pub async fn reporter_ids(pool: &SqlitePool) -> Result<Vec<String>, sqlx::Error> {
-    sqlx::query_scalar("SELECT DISTINCT reporter_id FROM tickets WHERE status <> ?")
-        .bind(TicketStatus::Collecting)
-        .fetch_all(pool)
-        .await
+/// Everyone who has reported something in these projects that is past collecting.
+pub async fn reporter_ids(pool: &SqlitePool, scope: &ProjectScope) -> Result<Vec<String>, sqlx::Error> {
+    let mut query = QueryBuilder::<Sqlite>::new("SELECT DISTINCT reporter_id FROM tickets WHERE status <> ");
+    query.push_bind(TicketStatus::Collecting);
+    push_scope(&mut query, scope);
+    query.build_query_scalar().fetch_all(pool).await
 }

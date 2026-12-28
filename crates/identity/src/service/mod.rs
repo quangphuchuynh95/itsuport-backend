@@ -22,6 +22,7 @@ use itsuport_core::mail::Mailer;
 use itsuport_core::rate_limit::RateLimiter;
 use time::Duration;
 
+use crate::dto::UserState;
 use crate::events::AccessChanged;
 use crate::repository::users::{self as users_repository, UserName};
 
@@ -86,5 +87,24 @@ impl IdentityServices {
     /// The query fails.
     pub async fn user_names(&self, ids: &[&str]) -> Result<Vec<UserName>, sqlx::Error> {
         users_repository::names(self.context.db.reader(), ids).await
+    }
+
+    /// Active users whose name or address contains `text`, by address.
+    ///
+    /// # Errors
+    /// The query fails.
+    pub async fn find_users(&self, text: Option<&str>, limit: u32) -> Result<Vec<UserName>, sqlx::Error> {
+        let filter = users_repository::Filter {
+            text: text.map(str::trim).filter(|text| !text.is_empty()),
+            state: Some(UserState::Active),
+            ..users_repository::Filter::default()
+        };
+        let rows = users_repository::list(self.context.db.reader(), filter, limit).await?;
+        let users = rows.into_iter().take(limit as usize).map(|row| UserName {
+            id: row.id,
+            display_name: row.display_name,
+            email: row.email,
+        });
+        Ok(users.collect())
     }
 }

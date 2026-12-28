@@ -19,6 +19,7 @@ use itsuport_core::jobs::JobQueue;
 use itsuport_core::rate_limit::RateLimiter;
 use itsuport_integrations::ai::AiProvider;
 use itsuport_knowledge::KnowledgeServices;
+use itsuport_projects::ProjectServices;
 use itsuport_taxonomy::TaxonomyServices;
 use itsuport_tickets::TicketServices;
 
@@ -38,6 +39,7 @@ pub struct ChatContext {
     pub hub: ChatHub,
     pub gate: ConversationGate,
     pub ai: Arc<dyn AiProvider>,
+    pub projects: ProjectServices,
     pub taxonomy: TaxonomyServices,
     pub attachments: AttachmentServices,
     pub tickets: TicketServices,

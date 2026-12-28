@@ -38,7 +38,7 @@ async fn an_import_follows_the_folder() -> anyhow::Result<()> {
     assert_eq!((second.unchanged, second.removed), (1, vec!["printer.txt".to_owned()]));
     assert_eq!(knowledge.reindex().await?, 1);
     assert_eq!(knowledge.list().await?[0].title, "VPN guide");
-    assert_eq!(knowledge.search("mã PIN", 3).await?, []);
+    assert_eq!(knowledge.search("web", "mã PIN", 3).await?, []);
     Ok(())
 }
 
@@ -46,18 +46,25 @@ async fn an_import_follows_the_folder() -> anyhow::Result<()> {
 async fn search_ranks_passages_and_takes_any_text() -> anyhow::Result<()> {
     let (knowledge, folder) = setup().await?;
     knowledge.import(&folder.path().join("docs")).await?;
-    let found = knowledge.search("How do I reconnect the VPN client?", 1).await?;
+    let found = knowledge
+        .search("network", "How do I reconnect the VPN client?", 1)
+        .await?;
     assert_eq!(
         (found[0].heading.as_str(), found[0].title.as_str()),
         ("Reconnect", "VPN guide")
     );
     assert_eq!(
-        knowledge.search("may in", 3).await?[0].source,
+        knowledge.search("web", "may in", 3).await?[0].source,
         "printer.txt",
         "accents do not matter"
     );
+    assert_eq!(
+        knowledge.search("web", "reconnect", 3).await?,
+        [],
+        "a document of another project"
+    );
     for odd in ["", "?!", "\"NEAR( * AND", "a"] {
-        knowledge.search(odd, 3).await?;
+        knowledge.search("web", odd, 3).await?;
     }
     Ok(())
 }

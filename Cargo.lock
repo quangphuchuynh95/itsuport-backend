@@ -1459,6 +1459,7 @@ dependencies = [
  "itsuport-integrations",
  "itsuport-knowledge",
  "itsuport-migration",
+ "itsuport-projects",
  "itsuport-taxonomy",
  "itsuport-tickets",
  "metrics-exporter-prometheus",
@@ -1489,6 +1490,7 @@ dependencies = [
  "itsuport-identity",
  "itsuport-integrations",
  "itsuport-knowledge",
+ "itsuport-projects",
  "itsuport-taxonomy",
  "itsuport-tickets",
  "metrics",
@@ -1607,13 +1609,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "itsuport-projects"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "itsuport-core",
+ "itsuport-identity",
+ "itsuport-migration",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "ts-rs",
+]
+
+[[package]]
 name = "itsuport-taxonomy"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum",
  "itsuport-core",
+ "itsuport-identity",
  "itsuport-migration",
+ "itsuport-projects",
  "serde",
  "serde_json",
  "sqlx",
@@ -1632,6 +1654,7 @@ dependencies = [
  "itsuport-core",
  "itsuport-identity",
  "itsuport-migration",
+ "itsuport-projects",
  "itsuport-taxonomy",
  "rstest",
  "serde",
