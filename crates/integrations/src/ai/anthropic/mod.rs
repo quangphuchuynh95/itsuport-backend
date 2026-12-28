@@ -113,6 +113,16 @@ fn check_stop(reason: Option<&BetaStopReason>, needs_whole_answer: bool) -> Resu
     }
 }
 
+/// The provider's own words. They can quote the request, so they stay at level debug (rules/A02 §3).
+fn log_reason(kind: ApiErrorKind, reason: Option<&str>, request_id: Option<&str>) {
+    tracing::debug!(
+        ?kind,
+        reason = reason.unwrap_or("none"),
+        request_id,
+        "the AI provider returned an error"
+    );
+}
+
 /// Provider messages can quote the request, so only the kind is kept.
 fn from_kind(kind: ApiErrorKind, is_retryable: bool) -> AiError {
     match kind {
@@ -125,7 +135,10 @@ fn from_kind(kind: ApiErrorKind, is_retryable: bool) -> AiError {
 
 fn from_call(error: &CallError) -> AiError {
     match error {
-        CallError::Api(error) => from_kind(error.kind(), error.is_retryable()),
+        CallError::Api(error) => {
+            log_reason(error.kind(), error.message(), error.request_id());
+            from_kind(error.kind(), error.is_retryable())
+        }
         CallError::Timeout(_) => AiError::Unavailable("timed out".to_owned()),
         CallError::Connection(_) => AiError::Unavailable("the connection failed".to_owned()),
         CallError::Decode(_) => AiError::BadAnswer("unreadable response".to_owned()),
@@ -135,7 +148,10 @@ fn from_call(error: &CallError) -> AiError {
 
 fn from_stream(error: &StreamError) -> AiError {
     match error {
-        StreamError::Event(error) => from_kind(error.kind(), error.is_retryable()),
+        StreamError::Event(error) => {
+            log_reason(error.kind(), error.message(), error.request_id());
+            from_kind(error.kind(), error.is_retryable())
+        }
         StreamError::Timeout(_) => AiError::Unavailable("timed out".to_owned()),
         StreamError::Decode(_) => AiError::BadAnswer("unreadable response".to_owned()),
         _ => AiError::Unavailable("the connection was lost".to_owned()),

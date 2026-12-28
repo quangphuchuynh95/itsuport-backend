@@ -1,3 +1,6 @@
+use std::io::{self, Write};
+use std::sync::{Arc, Mutex, PoisonError};
+
 use anthropic::transport::mock::MockHttpClient;
 use anthropic::types::beta::messages::BetaMessage;
 use anthropic::types::shared::ErrorType;
@@ -5,6 +8,7 @@ use axum::body::Bytes;
 use futures_util::TryStreamExt;
 use rstest::rstest;
 use serde_json::json;
+use tracing_subscriber::filter::LevelFilter;
 
 use super::*;
 use crate::ai::Turn;
@@ -103,4 +107,49 @@ async fn errors_say_whether_a_retry_helps(#[case] status: u16, #[case] kind: Err
     let error = answer.err();
     assert_eq!(error.as_ref().map(AiError::is_retryable), Some(retryable));
     assert!(!format!("{error:?}").contains("secret detail"));
+}
+
+#[derive(Clone, Default)]
+struct Log(Arc<Mutex<Vec<u8>>>);
+
+impl Log {
+    fn text(&self) -> String {
+        String::from_utf8_lossy(&self.0.lock().unwrap_or_else(PoisonError::into_inner)).into_owned()
+    }
+}
+
+impl Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+#[rstest]
+#[case::debug(LevelFilter::DEBUG, true)]
+#[case::info(LevelFilter::INFO, false)]
+#[tokio::test]
+async fn the_reason_is_logged_only_at_debug(#[case] level: LevelFilter, #[case] logged: bool) {
+    let log = Log::default();
+    let writer = log.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_max_level(level)
+        .with_writer(move || writer.clone())
+        .finish();
+    let _guard = tracing::subscriber::set_default(subscriber);
+
+    let api = MockHttpClient::new();
+    api.push_api_error(400, ErrorType::InvalidRequest, "credit balance is too low");
+    let answer = provider(&api, &AiConfig::default())
+        .extract(&prompt(), &json!({}))
+        .await;
+    assert!(matches!(answer, Err(AiError::Refused(_))));
+    assert_eq!(log.text().contains("credit balance is too low"), logged);
 }

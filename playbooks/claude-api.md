@@ -15,6 +15,10 @@ The app answers with canned text (`ai.driver = "fake"`) until you switch it. No 
 3. Run `./no-parallel cargo run -- config check`. It validates the settings but does not call the API.
 4. Start the app and send one message in a report. Then check the usage page of the Console.
 
+To see the provider's own reason for an error, start the app with
+`ITSUPORT_LOG__LEVEL=info,itsuport_integrations=debug`. The reason can quote a report, so do not leave this on in
+production.
+
 | Symptom | Cause |
 |---|---|
 | "The AI is not available" and the log says `Refused(Authentication)` | wrong or revoked key |

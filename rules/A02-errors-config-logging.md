@@ -77,4 +77,5 @@
 
 **Never log** passwords, tokens, keys, cookies, `Authorization` headers, message or ticket text, attachment content,
 request or response bodies, or personal data beyond an id. Paths never carry a token to the backend: the invite and
-reset endpoints take it in the body.
+reset endpoints take it in the body. The one exception is the reason in an AI provider's error, which can quote the
+request: it is logged at `debug` only.
