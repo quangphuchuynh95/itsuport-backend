@@ -18,6 +18,8 @@ pub struct CurrentUser {
     pub id: String,
     pub session_id: String,
     pub permissions: BTreeSet<String>,
+    /// Has the protected Admin role, which sees every project.
+    pub is_admin: bool,
 }
 
 impl CurrentUser {

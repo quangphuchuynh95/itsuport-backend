@@ -1,4 +1,4 @@
-//! Taxonomy rules: names are unique, defaults move, entries in use stay.
+//! Taxonomy rules: names are unique, defaults move, entries in use stay, areas belong to a project.
 
 use std::sync::Arc;
 
@@ -7,6 +7,7 @@ use itsuport_core::auth::CurrentUser;
 use itsuport_core::clock::Clock;
 use itsuport_core::db::{Db, is_foreign_key_violation, is_unique_violation, new_id};
 use itsuport_core::error::{AppError, ErrorCode};
+use itsuport_projects::ProjectServices;
 use serde_json::json;
 use sqlx::SqliteConnection;
 
@@ -18,6 +19,7 @@ use crate::repository;
 pub struct TaxonomyServices {
     db: Db,
     clock: Arc<dyn Clock>,
+    projects: ProjectServices,
 }
 
 fn conflict_if(is_conflict: bool, error: sqlx::Error) -> AppError {
@@ -28,21 +30,69 @@ fn conflict_if(is_conflict: bool, error: sqlx::Error) -> AppError {
     }
 }
 
+/// The project that a request for `kind` must name, and must not name for a shared list.
+fn required_project(kind: TaxonomyKind, project_id: Option<&str>) -> Result<Option<&str>, AppError> {
+    if kind.is_per_project() == project_id.is_some() {
+        Ok(project_id)
+    } else {
+        Err(AppError::field("project_id"))
+    }
+}
+
 impl TaxonomyServices {
     #[must_use]
-    pub fn new(db: Db, clock: Arc<dyn Clock>) -> Self {
-        Self { db, clock }
+    pub fn new(db: Db, clock: Arc<dyn Clock>, projects: ProjectServices) -> Self {
+        Self { db, clock, projects }
     }
 
-    /// The entries in their order; `only_active` leaves out what cannot be chosen any more.
+    /// The entries in their order; `only_active` leaves out what cannot be chosen any more. Without `project_id`
+    /// the areas of every project, for names.
     ///
     /// # Errors
     /// The query fails.
-    pub async fn list(&self, kind: TaxonomyKind, only_active: bool) -> Result<Vec<TaxonomyEntry>, AppError> {
-        Ok(repository::list(self.db.reader(), kind, only_active).await?)
+    pub async fn list(
+        &self,
+        kind: TaxonomyKind,
+        project_id: Option<&str>,
+        only_active: bool,
+    ) -> Result<Vec<TaxonomyEntry>, AppError> {
+        let project_id = project_id.filter(|_| kind.is_per_project());
+        Ok(repository::list(self.db.reader(), kind, project_id, only_active).await?)
     }
 
-    /// The entry, if it exists and may be chosen.
+    /// The active entries, if the caller may see the project of the list.
+    pub(crate) async fn choices(
+        &self,
+        caller: &CurrentUser,
+        kind: TaxonomyKind,
+        project_id: Option<&str>,
+    ) -> Result<Vec<TaxonomyEntry>, AppError> {
+        if let Some(project_id) = required_project(kind, project_id)? {
+            self.projects.visible(caller, project_id).await?;
+        }
+        self.list(kind, project_id, true).await
+    }
+
+    /// Every entry, if the caller may manage the list.
+    pub(crate) async fn managed_list(
+        &self,
+        caller: &CurrentUser,
+        kind: TaxonomyKind,
+        project_id: Option<&str>,
+    ) -> Result<Vec<TaxonomyEntry>, AppError> {
+        self.check_managed(caller, required_project(kind, project_id)?).await?;
+        self.list(kind, project_id, false).await
+    }
+
+    /// Areas are managed with their project; the guard covers the shared lists.
+    async fn check_managed(&self, caller: &CurrentUser, project_id: Option<&str>) -> Result<(), AppError> {
+        if let Some(project_id) = project_id {
+            self.projects.managed(caller, project_id).await?;
+        }
+        Ok(())
+    }
+
+    /// The entry, if it exists and may be chosen for a ticket of the project.
     ///
     /// # Errors
     /// The query fails.
@@ -50,10 +100,12 @@ impl TaxonomyServices {
         &self,
         tx: &mut SqliteConnection,
         kind: TaxonomyKind,
+        project_id: &str,
         id: &str,
     ) -> Result<Option<TaxonomyEntry>, AppError> {
         let entry = repository::find(tx, kind, id).await?;
-        Ok(entry.filter(|entry| entry.active))
+        let fits = |entry: &TaxonomyEntry| entry.project_id.as_deref().is_none_or(|own| own == project_id);
+        Ok(entry.filter(|entry| entry.active && fits(entry)))
     }
 
     /// The fallback of categories or priorities.
@@ -76,14 +128,17 @@ impl TaxonomyServices {
         kind: TaxonomyKind,
         input: TaxonomyInput,
     ) -> Result<TaxonomyEntry, AppError> {
+        let project_id = required_project(kind, input.project_id.as_deref())?.map(str::to_owned);
         let change = TaxonomyUpdate::from(input);
         change.check(kind)?;
+        self.check_managed(caller, project_id.as_deref()).await?;
         let mut tx = self.db.begin_write().await?;
         let entry = TaxonomyEntry {
             id: new_id(),
             name: String::new(),
             description: String::new(),
-            sort_order: repository::next_sort_order(&mut tx, kind).await?,
+            sort_order: repository::next_sort_order(&mut tx, kind, project_id.as_deref()).await?,
+            project_id,
             active: true,
             is_default: false,
             rank: 0,
@@ -104,6 +159,7 @@ impl TaxonomyServices {
         change.check(kind)?;
         let mut tx = self.db.begin_write().await?;
         let entry = repository::find(&mut *tx, kind, id).await?.ok_or(ErrorCode::NotFound)?;
+        self.check_managed(caller, entry.project_id.as_deref()).await?;
         let entry = self.save(&mut tx, caller, kind, entry, change, "updated").await?;
         tx.commit().await?;
         Ok(entry)
@@ -143,6 +199,7 @@ impl TaxonomyServices {
     pub(crate) async fn delete(&self, caller: &CurrentUser, kind: TaxonomyKind, id: &str) -> Result<(), AppError> {
         let mut tx = self.db.begin_write().await?;
         let entry = repository::find(&mut *tx, kind, id).await?.ok_or(ErrorCode::NotFound)?;
+        self.check_managed(caller, entry.project_id.as_deref()).await?;
         if entry.is_default {
             return Err(ErrorCode::Conflict.into());
         }

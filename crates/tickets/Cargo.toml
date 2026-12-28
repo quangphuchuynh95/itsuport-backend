@@ -13,6 +13,7 @@ sqlx.workspace = true
 ts-rs.workspace = true
 itsuport-core.workspace = true
 itsuport-identity.workspace = true
+itsuport-projects.workspace = true
 itsuport-taxonomy.workspace = true
 
 [dev-dependencies]

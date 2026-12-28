@@ -16,6 +16,7 @@ use itsuport_core::storage::{self, ObjectStorage};
 use itsuport_identity::{IdentityContext, IdentityServices};
 use itsuport_integrations::ai::{self, AiProvider};
 use itsuport_knowledge::KnowledgeServices;
+use itsuport_projects::ProjectServices;
 use itsuport_taxonomy::TaxonomyServices;
 use itsuport_tickets::TicketServices;
 
@@ -53,6 +54,7 @@ pub struct AppState {
     pub adapters: Adapters,
     pub jobs: JobQueue,
     pub identity: IdentityServices,
+    pub projects: ProjectServices,
     pub taxonomy: TaxonomyServices,
     pub attachments: AttachmentServices,
     pub tickets: TicketServices,
@@ -69,7 +71,6 @@ impl AppState {
         let limiter = Arc::new(RateLimiter::new(config.rate_limit.clone(), clock.clone()));
         // Chat listens to the modules below it, so its listeners exist before them (rules/B03 §5).
         let hub = ChatHub::new();
-        let gate = ConversationGate::new(db.clone(), clock.clone(), &config.chat);
         let identity = IdentityServices::new(IdentityContext {
             db: db.clone(),
             clock: clock.clone(),
@@ -81,7 +82,14 @@ impl AppState {
             catalog: modules::permissions(),
             access_changed: Publisher::new(vec![Arc::new(hub.clone())]),
         });
-        let taxonomy = TaxonomyServices::new(db.clone(), clock.clone());
+        let projects = ProjectServices::new(
+            db.clone(),
+            clock.clone(),
+            identity.clone(),
+            Publisher::new(vec![Arc::new(hub.clone())]),
+        );
+        let gate = ConversationGate::new(db.clone(), clock.clone(), projects.clone(), &config.chat);
+        let taxonomy = TaxonomyServices::new(db.clone(), clock.clone(), projects.clone());
         let attachments = AttachmentServices::new(
             db.clone(),
             clock.clone(),
@@ -94,6 +102,7 @@ impl AppState {
             db.clone(),
             clock.clone(),
             identity.clone(),
+            projects.clone(),
             taxonomy.clone(),
             Publisher::new(vec![Arc::new(TicketEvents::new(clock.clone(), hub.clone()))]),
             config.app.ticket_reference_prefix.clone(),
@@ -109,6 +118,7 @@ impl AppState {
             hub,
             gate,
             ai: adapters.ai.clone(),
+            projects: projects.clone(),
             taxonomy: taxonomy.clone(),
             attachments: attachments.clone(),
             tickets: tickets.clone(),
@@ -120,6 +130,7 @@ impl AppState {
             adapters,
             jobs,
             identity,
+            projects,
             taxonomy,
             attachments,
             tickets,

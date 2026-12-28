@@ -1,20 +1,25 @@
 use itsuport_core::clock::Timestamp;
 use sqlx::{FromRow, SqliteConnection, SqliteExecutor, SqlitePool};
 
+use crate::dto::NewConversation;
+
 #[derive(Debug, Clone, FromRow)]
 pub struct ConversationRow {
     pub id: String,
     pub owner_id: String,
+    pub project_id: String,
     pub area_id: Option<String>,
     pub latest_seq: i64,
     pub last_message_at: Timestamp,
 }
 
 pub async fn find(executor: impl SqliteExecutor<'_>, id: &str) -> Result<Option<ConversationRow>, sqlx::Error> {
-    sqlx::query_as("SELECT id, owner_id, area_id, latest_seq, last_message_at FROM conversations WHERE id = ?")
-        .bind(id)
-        .fetch_optional(executor)
-        .await
+    sqlx::query_as(
+        "SELECT id, owner_id, project_id, area_id, latest_seq, last_message_at FROM conversations WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_optional(executor)
+    .await
 }
 
 pub async fn find_by_key(
@@ -23,7 +28,7 @@ pub async fn find_by_key(
     key: &str,
 ) -> Result<Option<ConversationRow>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT id, owner_id, area_id, latest_seq, last_message_at FROM conversations
+        "SELECT id, owner_id, project_id, area_id, latest_seq, last_message_at FROM conversations
          WHERE owner_id = ? AND idempotency_key = ?",
     )
     .bind(owner_id)
@@ -36,17 +41,18 @@ pub async fn insert(
     tx: &mut SqliteConnection,
     id: &str,
     owner_id: &str,
-    area_id: Option<&str>,
+    request: &NewConversation,
     key: &str,
     now: Timestamp,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO conversations (id, owner_id, area_id, idempotency_key, created_at, last_message_at)
-         VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO conversations (id, owner_id, project_id, area_id, idempotency_key, created_at, last_message_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(id)
     .bind(owner_id)
-    .bind(area_id)
+    .bind(&request.project_id)
+    .bind(&request.area_id)
     .bind(key)
     .bind(now)
     .bind(now)

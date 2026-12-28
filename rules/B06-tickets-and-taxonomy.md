@@ -1,7 +1,7 @@
 # B06 — Tickets and taxonomy
 
 Details: product plan [§4](../docs/product-plan.md#4-ai-assisted-intake-and-ticket-lifecycle),
-[§6](../docs/product-plan.md#6-taxonomy) and [§8](../docs/product-plan.md#8-ticket-handling). The code is in
+[§6](../docs/product-plan.md#6-projects-and-taxonomy) and [§8](../docs/product-plan.md#8-ticket-handling). The code is in
 `crates/tickets` and `crates/taxonomy`.
 
 ## 1. Status
@@ -33,13 +33,15 @@ A field edited by a handler is recorded in `ticket_field_locks`, and AI updates 
 
 ## 5. List and board
 
-- Employees see only their own tickets. `collecting` tickets are never on the board and are listed only with an explicit filter.
+- Everyone sees only tickets of [their projects](B10-projects.md#2-access), and employees only their own ones. `collecting` tickets are never on the board and are listed only with an explicit filter.
 - Filters use indexes, text search uses FTS5, and pages use keyset cursors. The board has one cursor per column.
 - Moving a card calls the same transition endpoint as the detail page.
 
 ## 6. Taxonomy
 
-- Areas, categories and priorities are managed by admins. A referenced entry can only be deactivated, never deleted.
+- Each project has its own areas, managed with the project. Categories and priorities are shared.
+- A ticket takes only areas of its project. A referenced entry can only be deactivated, never deleted.
 - New tickets and edits accept only active entries; existing tickets keep inactive ones.
+- The categories Problem, Requirement, Idea and Off-topic are seeded. The AI chooses by their descriptions; no code knows them.
 - Categories and priorities each have exactly one active default, seeded by the migration. Submitting falls back to it. The
   default can be moved to another active entry, but not deactivated or deleted.

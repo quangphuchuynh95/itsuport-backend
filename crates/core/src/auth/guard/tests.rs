@@ -9,6 +9,7 @@ fn user(permissions: &[&str]) -> CurrentUser {
         id: "u".to_owned(),
         session_id: "s".to_owned(),
         permissions: permissions.iter().map(|&key| key.to_owned()).collect::<BTreeSet<_>>(),
+        is_admin: false,
     }
 }
 

@@ -19,7 +19,7 @@ Details: [product plan §10](../docs/product-plan.md#attachments-on-s3-compatibl
 
 ## 3. Downloads
 
-- Allow the owner, or `ticket.view_all`.
+- Allow the owner, or `ticket.view_all`, if they may see the [project](B10-projects.md#2-access).
 - Send `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` and a restrictive CSP.
 
 ## 4. Clean-up

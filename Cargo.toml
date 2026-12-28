@@ -54,6 +54,7 @@ itsuport-identity = { path = "crates/identity" }
 itsuport-integrations = { path = "crates/integrations" }
 itsuport-knowledge = { path = "crates/knowledge" }
 itsuport-migration = { path = "crates/migration" }
+itsuport-projects = { path = "crates/projects" }
 itsuport-taxonomy = { path = "crates/taxonomy" }
 itsuport-tickets = { path = "crates/tickets" }
 
@@ -109,6 +110,7 @@ itsuport-identity.workspace = true
 itsuport-integrations.workspace = true
 itsuport-knowledge.workspace = true
 itsuport-migration.workspace = true
+itsuport-projects.workspace = true
 itsuport-taxonomy.workspace = true
 itsuport-tickets.workspace = true
 

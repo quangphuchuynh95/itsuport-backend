@@ -25,6 +25,7 @@ const MAX_REPORTERS: usize = 20;
 /// Names for the ids in tickets.
 struct Names {
     users: HashMap<String, UserName>,
+    projects: HashMap<String, String>,
     taxonomy: HashMap<String, TaxonomyEntry>,
 }
 
@@ -46,6 +47,8 @@ impl Names {
             conversation_id: row.conversation_id.clone(),
             status: row.status,
             resolution_outcome: row.resolution_outcome,
+            project_id: row.project_id.clone(),
+            project_name: self.projects.get(&row.project_id).cloned().unwrap_or_default(),
             reporter_id: row.reporter_id.clone(),
             reporter_name: self.user(&row.reporter_id),
             area_name: name(&row.content.area_id),
@@ -59,26 +62,28 @@ impl Names {
     }
 }
 
-/// Handlers see every ticket and reporters their own. For anyone else it does not exist.
-pub(super) fn check_visible(caller: &CurrentUser, row: &TicketRow) -> Result<(), AppError> {
-    let own = row.reporter_id == caller.id && caller.can(REPORT_VIEW_OWN);
-    if own || caller.can(TICKET_VIEW_ALL) {
-        Ok(())
-    } else {
-        Err(ErrorCode::NotFound.into())
-    }
-}
-
 impl TicketServices {
+    /// In their projects, handlers see every ticket and reporters their own. For anyone else it does not exist.
+    pub(super) async fn check_visible(&self, caller: &CurrentUser, row: &TicketRow) -> Result<(), AppError> {
+        let own = row.reporter_id == caller.id && caller.can(REPORT_VIEW_OWN);
+        if (own || caller.can(TICKET_VIEW_ALL)) && self.projects.scope(caller).await?.contains(&row.project_id) {
+            Ok(())
+        } else {
+            Err(ErrorCode::NotFound.into())
+        }
+    }
+
     async fn names(&self, user_ids: BTreeSet<&str>) -> Result<Names, AppError> {
         let ids: Vec<&str> = user_ids.into_iter().collect();
         let users = self.identity.user_names(&ids).await?;
         let mut taxonomy = HashMap::new();
         for kind in TaxonomyKind::ALL {
-            let entries = self.taxonomy.list(kind, false).await?;
+            let entries = self.taxonomy.list(kind, None, false).await?;
             taxonomy.extend(entries.into_iter().map(|entry| (entry.id.clone(), entry)));
         }
+        let projects = self.projects.all().await?;
         Ok(Names {
+            projects: projects.into_iter().map(|project| (project.id, project.name)).collect(),
             users: users.into_iter().map(|user| (user.id.clone(), user)).collect(),
             taxonomy,
         })
@@ -101,7 +106,7 @@ impl TicketServices {
         limit: u32,
     ) -> Result<Page<TicketSummary>, AppError> {
         let after = cursor.map(Cursor::decode).transpose()?;
-        let priorities = self.taxonomy.list(TaxonomyKind::Priorities, false).await?;
+        let priorities = self.taxonomy.list(TaxonomyKind::Priorities, None, false).await?;
         let ranks: Vec<(String, i32)> = priorities.into_iter().map(|entry| (entry.id, entry.rank)).collect();
         let ordering = Ordering {
             sort,
@@ -116,20 +121,20 @@ impl TicketServices {
         self.summaries(page).await
     }
 
-    pub(crate) async fn list(&self, query: TicketQuery) -> Result<Page<TicketSummary>, AppError> {
+    pub(crate) async fn list(&self, caller: &CurrentUser, query: TicketQuery) -> Result<Page<TicketSummary>, AppError> {
         let limit = page::limit(query.limit)?;
-        let filter = query.filter()?;
+        let filter = query.filter(self.projects.scope(caller).await?)?;
         self.page(&filter, (query.sort, query.order), query.cursor.as_deref(), limit)
             .await
     }
 
-    /// The reporter's own tickets, newest first, `collecting` ones included.
+    /// The caller's own tickets in their projects, newest first, `collecting` ones included.
     ///
     /// # Errors
     /// The cursor or the limit is invalid, or the query fails.
     pub async fn list_own(
         &self,
-        reporter_id: &str,
+        caller: &CurrentUser,
         cursor: Option<&str>,
         limit: Option<u32>,
     ) -> Result<Page<TicketSummary>, AppError> {
@@ -137,19 +142,23 @@ impl TicketServices {
         statuses.extend(TicketStatus::BOARD);
         let filter = TicketFilter {
             statuses,
-            reporter_id: Some(reporter_id.to_owned()),
+            reporter_id: Some(caller.id.clone()),
+            scope: self.projects.scope(caller).await?,
             ..TicketFilter::default()
         };
         let order = (TicketSort::CreatedAt, SortOrder::Desc);
         self.page(&filter, order, cursor, page::limit(limit)?).await
     }
 
-    pub(crate) async fn board(&self, query: BoardQuery) -> Result<TicketBoard, AppError> {
+    pub(crate) async fn board(&self, caller: &CurrentUser, query: BoardQuery) -> Result<TicketBoard, AppError> {
         let limit = page::limit(query.limit)?;
+        let scope = self.projects.scope(caller).await?;
         let mut columns = Vec::with_capacity(TicketStatus::BOARD.len());
         for status in TicketStatus::BOARD {
             let filter = TicketFilter {
                 statuses: vec![status],
+                scope: scope.clone(),
+                project_id: query.project_id.clone(),
                 area_id: query.area_id.clone(),
                 category_id: query.category_id.clone(),
                 priority_id: query.priority_id.clone(),
@@ -168,8 +177,9 @@ impl TicketServices {
     }
 
     /// People whose name or address contains `text`, for the reporter filter.
-    pub(crate) async fn reporters(&self, text: Option<&str>) -> Result<Vec<UserName>, AppError> {
-        let ids = list::reporter_ids(self.db.reader()).await?;
+    pub(crate) async fn reporters(&self, caller: &CurrentUser, text: Option<&str>) -> Result<Vec<UserName>, AppError> {
+        let scope = self.projects.scope(caller).await?;
+        let ids = list::reporter_ids(self.db.reader(), &scope).await?;
         let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
         let text = text.unwrap_or_default().trim().to_lowercase();
         let mut users = self.identity.user_names(&ids).await?;
@@ -187,7 +197,7 @@ impl TicketServices {
         let row = repository::find(self.db.reader(), id)
             .await?
             .ok_or(ErrorCode::NotFound)?;
-        check_visible(caller, &row)?;
+        self.check_visible(caller, &row).await?;
         self.view(row).await
     }
 
@@ -223,7 +233,7 @@ impl TicketServices {
         let row = repository::find(self.db.reader(), id)
             .await?
             .ok_or(ErrorCode::NotFound)?;
-        check_visible(caller, &row)?;
+        self.check_visible(caller, &row).await?;
         let limit = page::limit(limit)?;
         let before = cursor.map(Cursor::decode).transpose()?.map(|cursor| cursor.id);
         let rows = activity::list(self.db.reader(), id, before.as_deref(), limit).await?;

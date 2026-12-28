@@ -20,7 +20,7 @@ impl TicketServices {
         revision: i64,
     ) -> Result<TicketRow, AppError> {
         let row = repository::find(tx, id).await?.ok_or(ErrorCode::NotFound)?;
-        super::read::check_visible(caller, &row)?;
+        self.check_visible(caller, &row).await?;
         check_revision(&row, revision)?;
         Ok(row)
     }
@@ -55,7 +55,11 @@ impl TicketServices {
             let Some(new) = new.as_deref().filter(|&new| Some(new) != old.as_deref()) else {
                 continue;
             };
-            if self.taxonomy.find_active(&mut tx, kind, new).await?.is_none() {
+            let entry = self
+                .taxonomy
+                .find_active(&mut tx, kind, &before.project_id, new)
+                .await?;
+            if entry.is_none() {
                 return Err(AppError::field(field));
             }
         }

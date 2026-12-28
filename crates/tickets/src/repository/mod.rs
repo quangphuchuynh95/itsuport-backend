@@ -14,6 +14,7 @@ pub struct TicketRow {
     pub id: String,
     pub reference: String,
     pub conversation_id: String,
+    pub project_id: String,
     pub reporter_id: String,
     #[sqlx(flatten)]
     pub content: TicketContent,
@@ -25,7 +26,7 @@ pub struct TicketRow {
     pub closed_at: Option<Timestamp>,
 }
 
-pub(super) const COLUMNS: &str = "id, reference, conversation_id, reporter_id, title, description, area_id,
+pub(super) const COLUMNS: &str = "id, reference, conversation_id, project_id, reporter_id, title, description, area_id,
     category_id, priority_id, impact, environment, reproduction_steps, expected_behavior, actual_behavior,
     error_details, attempted_solutions, missing_information, status, resolution_outcome, revision, created_at,
     updated_at, closed_at";
@@ -61,14 +62,15 @@ pub async fn next_number(tx: &mut SqliteConnection) -> Result<i64, sqlx::Error> 
 
 pub async fn insert(tx: &mut SqliteConnection, row: &TicketRow, number: i64) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO tickets (id, number, reference, conversation_id, reporter_id, title, description, area_id,
-                              status, resolution_outcome, revision, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO tickets (id, number, reference, conversation_id, project_id, reporter_id, title, description,
+                              area_id, status, resolution_outcome, revision, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&row.id)
     .bind(number)
     .bind(&row.reference)
     .bind(&row.conversation_id)
+    .bind(&row.project_id)
     .bind(&row.reporter_id)
     .bind(&row.content.title)
     .bind(&row.content.description)

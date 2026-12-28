@@ -20,6 +20,12 @@ pub enum TaxonomyKind {
 impl TaxonomyKind {
     pub const ALL: [Self; 3] = [Self::Areas, Self::Categories, Self::Priorities];
 
+    /// Whether each project has its own entries.
+    #[must_use]
+    pub fn is_per_project(self) -> bool {
+        self == Self::Areas
+    }
+
     /// Whether one entry is the fallback on submission.
     #[must_use]
     pub fn has_default(self) -> bool {
@@ -35,6 +41,8 @@ impl TaxonomyKind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, FromRow)]
 pub struct TaxonomyEntry {
     pub id: String,
+    /// The project of an area. Null for the shared lists.
+    pub project_id: Option<String>,
     pub name: String,
     /// Also given to the AI as a hint.
     pub description: String,
@@ -53,6 +61,8 @@ pub struct TaxonomyEntry {
 #[serde(deny_unknown_fields)]
 #[ts(optional_fields)]
 pub struct TaxonomyInput {
+    /// Required for areas, refused for the shared lists.
+    pub project_id: Option<String>,
     pub name: String,
     #[serde(default)]
     pub description: String,
@@ -74,6 +84,14 @@ pub struct TaxonomyUpdate {
     pub is_default: Option<bool>,
     pub rank: Option<i32>,
     pub is_urgent: Option<bool>,
+}
+
+/// Which entries a list request asks for.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaxonomyQuery {
+    /// Required for areas, refused for the shared lists.
+    pub project_id: Option<String>,
 }
 
 impl From<TaxonomyInput> for TaxonomyUpdate {

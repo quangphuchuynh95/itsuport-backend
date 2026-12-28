@@ -110,10 +110,11 @@ Packages are named `itsuport-<crate>`.
 | `migration` | | nothing of the workspace |
 | `integrations` | AI provider trait and adapters | core |
 | `identity` | users, sign-in, sessions, roles | |
-| `taxonomy` | areas, categories, priorities | |
+| `projects` | projects, repositories, members, access | identity |
+| `taxonomy` | areas, categories, priorities | projects |
 | `knowledge` | documents and search | |
 | `attachments` | uploads and downloads | identity |
-| `tickets` | lifecycle, activity, list and board | identity, taxonomy, attachments |
+| `tickets` | lifecycle, activity, list and board | identity, projects, taxonomy, attachments |
 | `chat` | conversations, WebSocket, AI intake | everything above |
 | `itsuport-backend` (root) | the app | everything |
 

@@ -11,6 +11,7 @@ use crate::state::AppState;
 #[must_use]
 pub fn routes(state: &AppState) -> GuardedRouter<()> {
     itsuport_identity::routes(state.identity.clone())
+        .merge(itsuport_projects::routes(state.projects.clone()))
         .merge(itsuport_taxonomy::routes(state.taxonomy.clone()))
         .merge(itsuport_attachments::routes(state.attachments.clone()))
         .merge(itsuport_tickets::routes(state.tickets.clone()))
@@ -30,6 +31,7 @@ pub fn permissions() -> Vec<Permission> {
         itsuport_chat::PERMISSIONS,
         itsuport_tickets::PERMISSIONS,
         itsuport_identity::PERMISSIONS,
+        itsuport_projects::PERMISSIONS,
         itsuport_taxonomy::PERMISSIONS,
     ]
     .concat()
@@ -48,6 +50,7 @@ pub fn jobs(state: &AppState) -> JobRegistry {
 pub fn ts_types(export: &mut TsExport) {
     export.add::<ErrorBody>();
     itsuport_identity::ts_types(export);
+    itsuport_projects::ts_types(export);
     itsuport_taxonomy::ts_types(export);
     itsuport_attachments::ts_types(export);
     itsuport_tickets::ts_types(export);

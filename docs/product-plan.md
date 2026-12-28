@@ -1,6 +1,6 @@
 # Internal IT Issue Intake & Handling — Production Plan
 
-**Version:** 3.0<br>
+**Version:** 3.1<br>
 **Delivery:** One complete production-ready release  
 **Scope:** An internal system for reporting and handling issues. It is the system of record, not a customer-support platform.
 
@@ -8,9 +8,9 @@
 
 Build a self-hosted application with three audiences:
 
-- **Employees** describe technical problems in a chat-based web interface. An AI agent asks targeted questions, gathers diagnostic information, checks internal documentation when useful, and produces a structured ticket.
+- **Employees** pick a project and describe a problem, a requirement or an idea in a chat-based web interface. An AI agent only clarifies: it asks targeted questions, may suggest tips for a problem, and produces a structured ticket.
 - **Handlers** triage and work those tickets in the same application, using a list view and a kanban board.
-- **Admins** manage users, roles, permissions, and the ticket taxonomy: areas, categories, and priorities.
+- **Admins** manage users, roles, permissions, projects, and the ticket taxonomy. People with `project.manage` look after their own projects: context, repositories, areas, and members.
 
 Tickets, conversations, and handling history are stored in the application's own database. No external task-management system is involved.
 
@@ -19,7 +19,8 @@ Tickets, conversations, and handling history are stored in the application's own
 - Make reporting technical problems easy for employees.
 - Collect reproducible, actionable technical information without requiring employees to understand ticket formats.
 - Identify the affected area, category, impact, priority, environment, and attempted workarounds.
-- Suggest safe, documented troubleshooting steps when relevant.
+- Suggest safe troubleshooting steps when relevant.
+- Refuse everything that is not a problem, a requirement or an idea for a project.
 - Give handlers a list view and a kanban board to triage, correct, and progress tickets.
 - Control every capability through role-based access control (RBAC) that admins manage.
 - Let employees track their own reports, add information, mark them resolved, and reopen them.
@@ -27,6 +28,7 @@ Tickets, conversations, and handling history are stored in the application's own
 
 ### Explicitly out of scope for this release
 
+- An AI that reads the code of a project's repositories ([T0001](../backlogs/T0001-ai-reads-repositories.md)), and moving a ticket to another project.
 - Integrations with external ticket systems such as Google Sheets, Lark Base, or Jira, including sync jobs.
 - Handler-to-employee messaging, AI follow-ups after intake, and status-change notifications to employees.
 - Single sign-on (OIDC) and self-registration. Accounts are local and invite-only.
@@ -95,7 +97,7 @@ The SPA shows routes according to the user's permissions (§5). Hiding a route i
 | `/forgot-password` | — | Request a password reset email |
 | `/invite/:token` | — | Accept an invite and set a password |
 | `/reset/:token` | — | Reset a password |
-| `/` | `report.create` | Start a new report (optional area pick, then chat) |
+| `/` | `report.create` | Start a new report (project, optional area pick, then chat) |
 | `/reports` | `report.view_own` | List the employee's own reports |
 | `/reports/:id` | `report.view_own` | Report, conversation, evidence, status; add info, resolve, reopen |
 | `/tickets` | `ticket.view_all` | List view: filter, search, sort, paginate |
@@ -103,7 +105,8 @@ The SPA shows routes according to the user's permissions (§5). Hiding a route i
 | `/tickets/:id` | `ticket.view_all` | Handler detail: conversation, attachments, editable fields, status, activity |
 | `/admin/users` | `user.view` | Users, invites, role, disable |
 | `/admin/roles` | `role.manage` | Roles and permission matrix |
-| `/admin/areas` | `taxonomy.manage` | Manage areas |
+| `/admin/projects` | `project.manage` | Projects of the user; admins see all and create them |
+| `/admin/projects/:id` | `project.manage` | General, context, repositories, areas, members |
 | `/admin/categories` | `taxonomy.manage` | Manage categories |
 | `/admin/priorities` | `taxonomy.manage` | Manage priorities |
 
@@ -111,8 +114,9 @@ The SPA shows routes according to the user's permissions (§5). Hiding a route i
 
 The employee can:
 
+- Pick one of their **projects**; the first one is preset.
 - Optionally pick the affected **Area** (for example Customer Web, Mini app, or Admin panel) before describing the problem. If they skip it, the AI infers the area.
-- Describe the problem in natural language.
+- Describe the problem, requirement or idea in natural language.
 - Attach screenshots and relevant logs.
 - Answer the AI's questions interactively.
 - Confirm whether a recommended workaround helped.
@@ -127,8 +131,8 @@ Language selection is automatic where feasible. Chat uses the employee's languag
 
 ### Handler experience
 
-- **List view** (`/tickets`) filters by status, area, category, priority, reporter, and created date range. It has full-text search on title and description, sortable columns, and cursor pagination.
-- **Kanban board** (`/tickets/board`) has fixed columns `open`, `in_progress`, `resolved`, `closed`. Dragging a card changes the status (`ticket.change_status`), and the board can be filtered by area, category, and priority. Each column loads a limited page with "load more". The board loads over REST and refreshes on navigation or when the user refreshes; there are no live push updates.
+- **List view** (`/tickets`) filters by status, project, area, category, priority, reporter, and created date range. It has full-text search on title and description, sortable columns, and cursor pagination.
+- **Kanban board** (`/tickets/board`) has fixed columns `open`, `in_progress`, `resolved`, `closed`. Dragging a card changes the status (`ticket.change_status`), and the board can be filtered by project, area, category, and priority. Each column loads a limited page with "load more". The board loads over REST and refreshes on navigation or when the user refreshes; there are no live push updates.
 - **Ticket detail** (`/tickets/:id`) shows the full intake conversation (read-only) and attachments. It allows editing title, description, area, category, priority, impact, environment, reproduction steps, expected and actual behaviour, and error details (`ticket.edit_fields`). It also has status controls and the **activity history** (`ticket.view_activity`).
 - Every handler write carries the ticket `revision`. A stale revision returns `409 conflict`, and the UI asks the handler to reload.
 - Handlers do not message employees in this release.
@@ -137,17 +141,19 @@ Language selection is automatic where feasible. Chat uses the employee's languag
 
 - **Users:** list and search users. Invite users by email. Change a user's role. Disable or re-enable users. Resend invites.
 - **Roles:** create, rename, and delete roles. Toggle permissions in a matrix. The protected `Admin` role cannot be deleted or stripped of permissions, and the system refuses any change that would leave no active Admin.
-- **Taxonomy:** create, edit, reorder, and deactivate areas, categories, and priorities (§6).
+- **Taxonomy:** create, edit, reorder, and deactivate categories and priorities (§6).
+- **Projects:** create, order, deactivate; edit the context, repositories, areas, and members (§6).
 
 ## 4. AI-assisted intake and ticket lifecycle
 
 ### Workflow
 
-1. Persist the employee's first substantive message (and their optional area pick), and create a local ticket in `collecting`.
+1. Persist the employee's first substantive message (with their project and optional area pick), and create a local ticket in `collecting`.
 2. Determine the likely area (unless the employee picked one), category, impact, and priority from the **active** taxonomy entries.
 3. Ask focused follow-up questions only when information is missing. If the area is ambiguous, offer the active areas as quick-pick options.
 4. Retrieve relevant approved knowledge-base passages when useful.
-5. Suggest safe, reversible, documented troubleshooting steps. Do not invent policies or execute infrastructure actions. Skip troubleshooting when the employee asks for immediate human help or the priority is marked `is_urgent`.
+5. For a problem, suggest at most three safe, reversible steps from documents, the project's context or, labelled as such, general knowledge. Do not invent policies or execute infrastructure actions. Skip troubleshooting when the employee asks for immediate human help or the priority is marked `is_urgent`.
+   Something that is not a report gets a fixed refusal and no other answer. The ticket stays, in the category Off-topic.
 6. Generate and validate the structured ticket.
 7. Record whether the employee confirms a workaround or needs the technical team.
 8. On confirmation (or when the idle deadline passes), move the ticket to `open`. If a workaround was confirmed, move it to `resolved` with outcome `workaround_confirmed`.
@@ -184,6 +190,7 @@ interface Ticket {
   id: string;
   reference: string;            // e.g. "IT-1042", server-generated
   conversation_id: string;
+  project_id: string;           // never changes
   reporter_id: string;
   title: string;
   description: string;
@@ -210,7 +217,7 @@ interface Ticket {
 
 Use stable IDs, UTC timestamps, and a human-readable reference generated by the server from a monotonic counter. Unknown fields stay null or empty, or are explicitly listed as missing. The model must never invent diagnostic evidence. `area_id`, `category_id`, and `priority_id` may be null while collecting. On submission, `category_id` and `priority_id` fall back to configured defaults when the AI cannot determine them, and `area_id` may stay null.
 
-AI classification is advisory. The backend validates taxonomy IDs (they must exist and be active), state transitions, and output schemas. Handlers make the final classification decisions.
+AI classification is advisory. The backend validates taxonomy IDs (they must exist, be active and fit the project), state transitions, and output schemas. Handlers make the final classification decisions.
 
 ## 5. RBAC and accounts
 
@@ -227,7 +234,7 @@ AI classification is advisory. The backend validates taxonomy IDs (they must exi
 | --- | --- |
 | `report.create` | Start reports, chat with the AI, upload attachments to own conversations |
 | `report.view_own` | View own reports; add info, resolve, reopen own tickets |
-| `ticket.view_all` | View every ticket, its conversation and attachments; list and board |
+| `ticket.view_all` | View every ticket of the user's projects, its conversation and attachments; list and board |
 | `ticket.edit_fields` | Edit ticket fields |
 | `ticket.change_status` | Change ticket status (board drag, detail controls) |
 | `ticket.view_activity` | View ticket activity history |
@@ -235,14 +242,15 @@ AI classification is advisory. The backend validates taxonomy IDs (they must exi
 | `user.invite` | Invite users by email; resend invites |
 | `user.manage` | Change a user's role; disable or enable users; trigger password reset |
 | `role.manage` | Create, edit, and delete roles and their permissions |
-| `taxonomy.manage` | Manage areas, categories, and priorities |
+| `project.manage` | Edit the user's own projects: texts, repositories, areas, members |
+| `taxonomy.manage` | Manage categories and priorities |
 
 ### Enforcement
 
-- Every HTTP route and WebSocket command declares the permission it requires. Ownership checks apply on top of that: `report.view_own` covers only tickets whose `reporter_id` is the caller.
+- Every HTTP route and WebSocket command declares the permission it requires. Ownership checks apply on top of that: `report.view_own` covers only tickets whose `reporter_id` is the caller. Everything in a project also requires membership; only the protected Admin role sees every project (§6).
 - Permissions are resolved from the database on each request. A role change takes effect on the user's next request. Disabling a user revokes all of their sessions and closes their WebSockets.
 - Never trust client-supplied user IDs, role IDs, or permission claims.
-- Admin actions (invite, role change, disable, role edit, taxonomy edit) are written to an audit log.
+- Admin actions (invite, role change, disable, role edit, project edit, taxonomy edit) are written to an audit log.
 
 ### Account lifecycle
 
@@ -252,9 +260,24 @@ AI classification is advisory. The backend validates taxonomy IDs (they must exi
 - Invite and password-reset tokens are random, stored hashed, single-use, and expire after a configurable time.
 - First admin: `app users bootstrap-admin --email <addr>` creates an active Admin-role local user and sends an invite. If SMTP is not configured, it prints the one-time link to stdout.
 
-## 6. Taxonomy
+## 6. Projects and taxonomy
 
-Admins manage three lists in the UI: **Areas** (the affected product or system, such as Customer Web, Mini app, or Admin panel), **Categories** (such as Bug, Access request, Performance, or Data issue), and **Priorities**.
+A **project** groups reports, people and knowledge.
+
+| Part | Notes |
+| --- | --- |
+| Name, description | Shown when an employee picks a project |
+| Key | `a-z`, `0-9`, `-`; names the folder `knowledge/<key>/`; never changes |
+| Context | Markdown, at most 20,000 characters; the AI reads it in every turn. No secrets: it goes to the AI provider |
+| Repositories | Name, URL and description. The AI gets no URL and does not read code |
+| Areas | See below |
+| Members | Users who report or handle in this project |
+
+- Users see only their projects. Removing a member takes away access at once, also to their own reports. The protected Admin role sees every project.
+- `project.manage` edits the user's own projects. Only admins create, order, deactivate and delete projects. A project with reports can only be deactivated.
+- Employees see their projects in the admins' order; the first active one is preset.
+
+There are three lists: **Areas** of each project (the affected product or system, such as Customer Web, Mini app, or Admin panel), **Categories** (the kind of report) and **Priorities**, which all projects share.
 
 | Field | Areas | Categories | Priorities |
 | --- | --- | --- | --- |
@@ -268,7 +291,7 @@ Admins manage three lists in the UI: **Areas** (the affected product or system, 
 
 - An entry that tickets reference cannot be deleted, only deactivated. Inactive entries stay on existing tickets but cannot be chosen for new tickets or edits.
 - The AI receives only active entries (name and description) and must answer with their IDs. The backend rejects unknown or inactive IDs.
-- Areas start empty. The initial migration seeds the category "General" and the priority "Normal" as defaults, so employees can report from the first day. Admins can rename them.
+- Areas start empty. The initial migration seeds the category "General" and the priority "Normal" as defaults, and the categories Problem, Requirement, Idea and Off-topic, so employees can report from the first day. Admins can rename them.
 - There is always exactly one active default category and one active default priority. The default can be moved to another entry, but not deactivated or deleted.
 
 ## 7. WebSocket application protocol
@@ -471,7 +494,7 @@ REST handles authentication, initial page data, handler and admin operations, an
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| POST | `/api/v1/conversations` | Create a report conversation (optional `area_id`, idempotency key) |
+| POST | `/api/v1/conversations` | Create a report conversation (`project_id`, optional `area_id`, idempotency key) |
 | GET | `/api/v1/conversations` | Paginated list of own reports |
 | GET | `/api/v1/conversations/{id}` | Current snapshot and event cursor |
 | GET | `/api/v1/conversations/{id}/messages` | Paginated message history |
@@ -490,11 +513,13 @@ REST handles authentication, initial page data, handler and admin operations, an
 | GET | `/api/v1/tickets/{id}/activity` | Activity history |
 | GET | `/api/v1/tickets/{id}/conversation` | Read-only intake conversation for handlers |
 
-### Taxonomy (read)
+### Projects and taxonomy (read)
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| GET | `/api/v1/areas`, `/api/v1/categories`, `/api/v1/priorities` | Active entries for pickers and filters |
+| GET | `/api/v1/projects` | Own projects, without the context |
+| GET | `/api/v1/areas?project_id=` | Active areas of a project |
+| GET | `/api/v1/categories`, `/api/v1/priorities` | Active entries for pickers and filters |
 
 ### Admin
 
@@ -508,7 +533,14 @@ REST handles authentication, initial page data, handler and admin operations, an
 | GET | `/api/v1/admin/permissions` | Permission catalog |
 | GET/POST | `/api/v1/admin/roles` | List and create roles |
 | PATCH/DELETE | `/api/v1/admin/roles/{id}` | Edit or delete a role (protected Admin role refused) |
-| GET/POST | `/api/v1/admin/{areas\|categories\|priorities}` | List (including inactive) and create |
+| GET/POST | `/api/v1/admin/projects` | List own projects; create (admins) |
+| GET/PATCH/DELETE | `/api/v1/admin/projects/{id}` | Read, edit; delete only without reports (admins) |
+| POST | `/api/v1/admin/projects/{id}/repositories` | Add a repository |
+| PATCH/DELETE | `/api/v1/admin/repositories/{id}` | Edit or remove a repository |
+| GET/POST | `/api/v1/admin/projects/{id}/members` | List and add members |
+| DELETE | `/api/v1/admin/projects/{id}/members/{user_id}` | Remove a member |
+| GET | `/api/v1/admin/projects/users?q=` | Find people to add |
+| GET/POST | `/api/v1/admin/{areas\|categories\|priorities}` | List (including inactive) and create; areas take a `project_id` |
 | PATCH/DELETE | `/api/v1/admin/{areas\|categories\|priorities}/{id}` | Edit, reorder, deactivate; delete only if unreferenced |
 
 ### Operational
@@ -532,7 +564,8 @@ Use consistent error responses, pagination, input validation, rate limits, permi
 | `sessions` | Revocable authenticated sessions |
 | `roles` | Name, `is_protected` flag |
 | `role_permissions` | `(role_id, permission_key)` |
-| `areas`, `categories`, `priorities` | Admin-defined taxonomy (§6) |
+| `projects`, `project_repositories`, `project_members` | Projects (§6) |
+| `areas`, `categories`, `priorities` | Taxonomy (§6); areas belong to a project |
 | `conversations` | Employee-owned report conversations and `latest_seq` |
 | `messages` | Committed employee and assistant messages |
 | `conversation_events` | Durable ordered events used for replay |
@@ -580,13 +613,14 @@ Hosted providers need their own credentials and billing. Do not use a personal C
 
 ### AI scope in this release
 
-- Intake and clarification only: classification, focused questions, documented troubleshooting, and structured ticket extraction or updates.
+- Clarification only: classification, focused questions, tips for problems, and structured ticket extraction or updates. Anything else gets a fixed refusal.
+- The AI receives the project's name, description, context, areas, and repository names and descriptions, as data.
 - The AI receives the active taxonomy (names and descriptions) and returns taxonomy IDs. If the employee picked an area, the AI keeps it.
 - After submission, the AI handles additional employee information as a details update (§4, §8). It does not message handlers, send follow-ups, or report status changes.
 
 ### Knowledge base
 
-- Keep approved Markdown or plain-text runbooks and FAQs in a version-controlled `knowledge/` directory.
+- Keep approved Markdown or plain-text runbooks and FAQs in a version-controlled `knowledge/` directory: files at the top for all projects, `knowledge/<project-key>/` for one.
 - A CLI command ingests, reindexes, and lists approved documents.
 - Retrieval uses SQLite FTS5 (BM25 ranking); no vector database is needed.
 - Troubleshooting replies include source identifiers or document titles where practical.
@@ -601,7 +635,7 @@ No knowledge-management UI is included. Knowledge content is managed through the
 
 - **Local accounts:** argon2id password hashing with tuned parameters, a minimum password policy, and throttling of login attempts per account and IP. Invite and reset tokens are 256-bit random values, stored hashed, single-use, and short-lived. Forgot-password responses do not reveal whether an account exists.
 - **Sessions:** revocable sessions stored in SQLite; `Secure`, `HttpOnly`, `SameSite=Lax` cookies with idle and absolute expiry. Rotate the session ID at login. Disabling a user or changing a password revokes their sessions.
-- **RBAC:** permission and ownership checks on every route and WebSocket action (§5). Employees see only their own reports. Handlers see tickets only with `ticket.view_all`.
+- **RBAC:** permission and ownership checks on every route and WebSocket action (§5). Employees see only their own reports. Handlers see tickets only with `ticket.view_all`, and everyone only in their projects.
 - Validate the WebSocket Origin against an explicit allow-list, and close sockets when a session expires or is revoked.
 - Sanitize rendered Markdown and prohibit raw HTML and scripts. Prevent injection with SQL parameters and validated request schemas.
 - Attachments: enforce configured size and type limits, verify content, use generated object keys, reject unsafe uploads, keep the bucket private, and serve downloads through the app with safe headers.
@@ -722,7 +756,7 @@ These are engineering workstreams within **one release**, not phased launches.
 | Identity & RBAC | Local accounts with email invites and resets, sessions, permission catalog, roles, enforcement, bootstrap CLI |
 | Employee portal | New report with optional area pick, report history and detail, add info, resolve, reopen, responsive UI |
 | Handler workspace | Ticket list (filters, search, sort, pagination), kanban board, ticket detail with field editing, status transitions, activity history |
-| Admin console | Users (invite, role, disable), roles and permission matrix, areas, categories, priorities |
+| Admin console | Users (invite, role, disable), roles and permission matrix, projects, categories, priorities |
 | Realtime | Versioned protocol, generated client types, streaming, acknowledgements, idempotency, replay, reconnection |
 | AI triage | Provider adapters, prompts, taxonomy-aware classification, knowledge retrieval, structured extraction and details updates, failure and cancellation handling |
 | Storage & privacy | S3 attachment proxy, validation, orphan cleanup, redaction, retention, rate controls, audit log |
@@ -739,6 +773,8 @@ These are engineering workstreams within **one release**, not phased launches.
 - [ ] A local invite email arrives, the link sets a password once, and expired or reused tokens are rejected. Password reset works the same way.
 - [ ] The protected Admin role cannot be deleted or reduced, and the last active admin cannot be demoted or disabled.
 - [ ] Role changes and disabling take effect on the next request. Disabled users' sessions and sockets are closed.
+- [ ] People see only their projects, and a removed member loses access at once.
+- [ ] Messages that are no report get the fixed refusal and no other answer.
 - [ ] Admins can create, edit, reorder, and deactivate areas, categories, and priorities. Referenced entries cannot be deleted.
 - [ ] Employees can report problems (with or without an area pick), attach evidence, receive streamed AI replies, resume interrupted conversations, add info after submission, resolve, and reopen.
 - [ ] The AI asks relevant questions, uses only active taxonomy IDs, does not invent evidence, does not overwrite handler-edited fields, and does not block reporting when unavailable.
@@ -765,7 +801,7 @@ These are engineering workstreams within **one release**, not phased launches.
 - The application is the system of record for tickets. No external task-management integration exists.
 - RBAC uses a fixed permission catalog, admin-defined roles, and exactly one role per user. Employee and a protected Admin role are seeded.
 - Admins customize Areas, Categories, and Priorities in the UI. AI and application settings stay in TOML, and knowledge stays in the backend repository with the CLI.
-- AI assistance is limited to intake, clarification, classification, documented troubleshooting, and ticket generation and updates, not autonomous remediation or handler communication.
+- AI assistance is limited to intake, clarification, classification, tips for problems, and ticket generation and updates, not autonomous remediation or handler communication.
 - Email is used only for invites and password resets.
 - Claude through the Anthropic API is the first AI provider. Others are added as adapters.
 - Backup and restore are deferred to a later release.

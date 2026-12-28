@@ -13,11 +13,20 @@ struct OwnedByAnn;
 
 #[async_trait]
 impl ConversationAccess for OwnedByAnn {
-    async fn check_upload(&self, _conversation_id: &str, user_id: &str) -> Result<(), AppError> {
-        if user_id == "ann" {
+    async fn check_upload(&self, _conversation_id: &str, caller: &CurrentUser) -> Result<(), AppError> {
+        if caller.id == "ann" {
             Ok(())
         } else {
             Err(ErrorCode::NotFound.into())
+        }
+    }
+
+    /// Eve is in another project.
+    async fn check_project(&self, _conversation_id: &str, caller: &CurrentUser) -> Result<(), AppError> {
+        if caller.id == "eve" {
+            Err(ErrorCode::NotFound.into())
+        } else {
+            Ok(())
         }
     }
 }
@@ -37,8 +46,9 @@ impl Setup {
         sqlx::raw_sql(
             "INSERT INTO users SELECT value, value, value, '00000000-0000-7000-8000-000000000002', 'active', '', ''
              FROM json_each('[\"ann\", \"bob\"]');
-             INSERT INTO conversations (id, owner_id, idempotency_key, created_at, last_message_at)
-             VALUES ('c1', 'ann', 'k', '', '');
+             INSERT INTO projects VALUES ('p1', 'web', 'Web', '', '', 0, 1, '', '');
+             INSERT INTO conversations (id, owner_id, project_id, idempotency_key, created_at, last_message_at)
+             VALUES ('c1', 'ann', 'p1', 'k', '', '');
              INSERT INTO messages (id, conversation_id, seq, role, text, created_at)
              VALUES ('m1', 'c1', 1, 'employee', '', '');",
         )
@@ -87,6 +97,7 @@ fn user_with(id: &str, permissions: &[&str]) -> CurrentUser {
         id: id.to_owned(),
         session_id: String::new(),
         permissions: permissions.iter().map(|&key| key.to_owned()).collect(),
+        is_admin: false,
     }
 }
 
@@ -113,6 +124,7 @@ async fn owners_and_handlers_download_and_others_learn_nothing() -> anyhow::Resu
     for (user, permission, allowed) in [
         ("ann", REPORT_VIEW_OWN, true),
         ("bob", TICKET_VIEW_ALL, true),
+        ("eve", TICKET_VIEW_ALL, false),
         ("bob", REPORT_VIEW_OWN, false),
         ("ann", "report.create", false),
     ] {

@@ -7,4 +7,5 @@ mod common;
 mod health;
 mod load;
 mod operations;
+mod projects;
 mod rbac;

@@ -15,6 +15,8 @@ pub struct TicketHeader {
     pub conversation_id: String,
     pub status: TicketStatus,
     pub resolution_outcome: ResolutionOutcome,
+    pub project_id: String,
+    pub project_name: String,
     pub reporter_id: String,
     pub reporter_name: String,
     pub area_name: Option<String>,

@@ -24,6 +24,8 @@ use tower::ServiceExt;
 pub use chat::ChatClient;
 
 pub const ORIGIN: &str = "http://localhost:5173";
+/// Every test user is a member of this project.
+pub const PROJECT: &str = "project-main";
 pub const EMPLOYEE: &[&str] = &["report.create", "report.view_own"];
 pub const HANDLER: &[&str] = &[
     "ticket.view_all",
@@ -79,6 +81,7 @@ impl TestApp {
     pub async fn with(change: impl FnOnce(&mut AppConfig)) -> anyhow::Result<Self> {
         let app = Self::unmigrated(change).await?;
         itsuport_migration::up(app.state.db.writer()).await?;
+        app.project(PROJECT, "main").await?;
         Ok(app)
     }
 
@@ -86,7 +89,18 @@ impl TestApp {
         Self::with(|_| ()).await
     }
 
-    /// A new user whose role has exactly these permissions.
+    /// Another project, without members.
+    pub async fn project(&self, id: &str, key: &str) -> anyhow::Result<()> {
+        sqlx::query("INSERT INTO projects VALUES (?1, ?2, ?2, '', '', 0, 1, ?3, ?3)")
+            .bind(id)
+            .bind(key)
+            .bind(self.clock.now())
+            .execute(self.state.db.writer())
+            .await?;
+        Ok(())
+    }
+
+    /// A new member of [`PROJECT`] whose role has exactly these permissions.
     pub async fn user(&self, permissions: &[&str]) -> anyhow::Result<User> {
         let (id, now) = (new_id(), self.clock.now());
         let mut tx = self.state.db.begin_write().await?;
@@ -108,6 +122,12 @@ impl TestApp {
         .bind(now)
         .execute(&mut *tx)
         .await?;
+        sqlx::query("INSERT INTO project_members VALUES (?, ?, ?)")
+            .bind(PROJECT)
+            .bind(&id)
+            .bind(now)
+            .execute(&mut *tx)
+            .await?;
         tx.commit().await?;
         self.sign_in(&id).await
     }
@@ -195,8 +215,9 @@ impl TestApp {
 
     /// Starts a report and answers the conversation id.
     pub async fn conversation(&self, user: &User) -> anyhow::Result<String> {
+        let request = json!({ "project_id": PROJECT });
         let (status, body) = self
-            .call(Method::POST, "/api/v1/conversations", Some(user), json!({}))
+            .call(Method::POST, "/api/v1/conversations", Some(user), request)
             .await?;
         anyhow::ensure!(status == 201, "{status} {body}");
         Ok(body["id"].as_str().unwrap_or_default().to_owned())

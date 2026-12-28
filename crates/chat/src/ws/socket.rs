@@ -32,6 +32,16 @@ const FAILED: End = (close_code::ERROR, "internal_error");
 const INVALID: End = (close_code::INVALID, "invalid_payload");
 const IDLE: End = (close_code::NORMAL, "idle");
 
+/// Losing the conversation, e.g. with the project membership, is final; the client does not try again.
+fn end_of(error: &AppError) -> End {
+    if error.code() == ErrorCode::NotFound {
+        UNAUTHORIZED
+    } else {
+        tracing::error!(%error, "cannot read the conversation");
+        FAILED
+    }
+}
+
 pub struct Socket {
     services: ChatServices,
     caller: CurrentUser,
@@ -110,10 +120,11 @@ impl Socket {
         let context = &self.services.context;
         let conversation = context
             .gate
-            .owned(context.db.reader(), &self.conversation_id, &self.caller.id)
+            .owned(context.db.reader(), &self.conversation_id, &self.caller)
             .await;
-        let Ok(conversation) = conversation else {
-            return ControlFlow::Break(FAILED);
+        let conversation = match conversation {
+            Ok(conversation) => conversation,
+            Err(error) => return ControlFlow::Break(end_of(&error)),
         };
         let ready = |latest_seq| SessionReady {
             conversation_id: conversation.id.clone(),
@@ -208,12 +219,17 @@ impl Socket {
         }
     }
 
-    /// Reads the session again. Every command runs with these fresh permissions.
+    /// Reads the session and the project membership again. Every command runs with these fresh permissions.
     async fn check_access(&mut self) -> Step {
         match self.services.context.authenticator.authenticate(&self.token).await {
             Ok(Some(user)) if user.id == self.caller.id && user.can(REPORT_VIEW_OWN) => {
                 self.caller = user;
-                ControlFlow::Continue(())
+                let context = &self.services.context;
+                let (reader, id) = (context.db.reader(), &self.conversation_id);
+                match context.gate.owned(reader, id, &self.caller).await {
+                    Ok(_) => ControlFlow::Continue(()),
+                    Err(error) => ControlFlow::Break(end_of(&error)),
+                }
             }
             Ok(_) => ControlFlow::Break(UNAUTHORIZED),
             Err(error) => {

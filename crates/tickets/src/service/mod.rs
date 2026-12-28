@@ -12,6 +12,7 @@ use itsuport_core::clock::Clock;
 use itsuport_core::db::Db;
 use itsuport_core::events::Publisher;
 use itsuport_identity::IdentityServices;
+use itsuport_projects::ProjectServices;
 use itsuport_taxonomy::TaxonomyServices;
 
 use crate::events::TicketChanged;
@@ -28,6 +29,7 @@ pub struct TicketServices {
     db: Db,
     clock: Arc<dyn Clock>,
     identity: IdentityServices,
+    projects: ProjectServices,
     taxonomy: TaxonomyServices,
     changed: Publisher<TicketChanged>,
     /// `IT` in `IT-1042`.
@@ -40,6 +42,7 @@ impl TicketServices {
         db: Db,
         clock: Arc<dyn Clock>,
         identity: IdentityServices,
+        projects: ProjectServices,
         taxonomy: TaxonomyServices,
         changed: Publisher<TicketChanged>,
         reference_prefix: String,
@@ -48,6 +51,7 @@ impl TicketServices {
             db,
             clock,
             identity,
+            projects,
             taxonomy,
             changed,
             reference_prefix,

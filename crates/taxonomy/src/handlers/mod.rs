@@ -4,19 +4,33 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use itsuport_core::auth::CurrentUser;
 use itsuport_core::error::AppError;
-use itsuport_core::http::Json;
+use itsuport_core::http::{Json, Params};
 
-use crate::dto::{TaxonomyEntry, TaxonomyInput, TaxonomyKind, TaxonomyUpdate};
+use crate::dto::{TaxonomyEntry, TaxonomyInput, TaxonomyKind, TaxonomyQuery, TaxonomyUpdate};
 use crate::service::TaxonomyServices;
 
 type Services = State<TaxonomyServices>;
 
+pub async fn choices(
+    State(services): Services,
+    kind: TaxonomyKind,
+    caller: CurrentUser,
+    Params(query): Params<TaxonomyQuery>,
+) -> Result<axum::Json<Vec<TaxonomyEntry>>, AppError> {
+    let entries = services.choices(&caller, kind, query.project_id.as_deref()).await?;
+    Ok(axum::Json(entries))
+}
+
 pub async fn list(
     State(services): Services,
     kind: TaxonomyKind,
-    only_active: bool,
+    caller: CurrentUser,
+    Params(query): Params<TaxonomyQuery>,
 ) -> Result<axum::Json<Vec<TaxonomyEntry>>, AppError> {
-    services.list(kind, only_active).await.map(axum::Json)
+    let entries = services
+        .managed_list(&caller, kind, query.project_id.as_deref())
+        .await?;
+    Ok(axum::Json(entries))
 }
 
 pub async fn create(

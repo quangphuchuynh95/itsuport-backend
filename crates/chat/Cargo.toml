@@ -26,6 +26,7 @@ itsuport-core.workspace = true
 itsuport-identity.workspace = true
 itsuport-integrations.workspace = true
 itsuport-knowledge.workspace = true
+itsuport-projects.workspace = true
 itsuport-taxonomy.workspace = true
 itsuport-tickets.workspace = true
 

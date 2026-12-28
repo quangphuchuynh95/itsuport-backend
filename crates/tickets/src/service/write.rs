@@ -16,6 +16,7 @@ use crate::repository::{self, TicketRow, activity};
 #[derive(Debug, Clone)]
 pub struct NewTicket<'a> {
     pub conversation_id: &'a str,
+    pub project_id: &'a str,
     pub reporter_id: &'a str,
     /// The area the reporter picked. The AI keeps it.
     pub area_id: Option<String>,
@@ -81,6 +82,7 @@ impl TicketServices {
             id: new_id(),
             reference: format!("{}-{number}", self.reference_prefix),
             conversation_id: new.conversation_id.to_owned(),
+            project_id: new.project_id.to_owned(),
             reporter_id: new.reporter_id.to_owned(),
             content: TicketContent {
                 title: new.title,
@@ -219,7 +221,8 @@ impl TicketServices {
         }
     }
 
-    /// Applies what the AI may change. Taxonomy ids that are unknown or inactive are dropped.
+    /// Applies what the AI may change. Taxonomy ids that are unknown, inactive or of another
+    /// project are dropped.
     ///
     /// # Errors
     /// The database fails.
@@ -240,7 +243,7 @@ impl TicketServices {
             if let Some(id) = field.take() {
                 *field = self
                     .taxonomy
-                    .find_active(&mut *tx, kind, &id)
+                    .find_active(&mut *tx, kind, &before.project_id, &id)
                     .await?
                     .map(|entry| entry.id);
             }

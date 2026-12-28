@@ -96,10 +96,12 @@ async fn starting_a_report_twice_with_one_key_gives_one_report() -> anyhow::Resu
             .body(axum::body::Body::from(body.to_string()))?;
         app.send(request).await
     };
-    let first = start(json!({})).await?;
-    assert_eq!(first, start(json!({})).await?);
+    let request = || json!({ "project_id": crate::common::PROJECT });
+    let first = start(request()).await?;
+    assert_eq!(first.0, 201);
+    assert_eq!(first, start(request()).await?);
     assert_eq!(
-        start(json!({ "area_id": "x" })).await?.1["errors"][0]["code"],
+        start(json!({ "project_id": "other" })).await?.1["errors"][0]["code"],
         "idempotency_conflict"
     );
     Ok(())

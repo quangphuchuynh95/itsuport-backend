@@ -1,5 +1,6 @@
 //! `app jobs`, `app users` and `app knowledge`: operations on the database of a running or stopped app.
 
+use std::collections::BTreeSet;
 use std::io::Write;
 
 use anyhow::{Context, bail};
@@ -50,6 +51,22 @@ pub async fn users(state: &AppState, action: UsersAction, out: &mut impl Write) 
     Ok(())
 }
 
+/// A folder that is no project key is a likely typing mistake: nobody ever gets its documents.
+async fn warn_of_unknown_folders(state: &AppState, out: &mut impl Write) -> anyhow::Result<()> {
+    let projects = state.projects.all().await?;
+    let documents = state.knowledge.list().await?;
+    let folders: BTreeSet<String> = documents.into_iter().filter_map(|document| document.folder).collect();
+    for folder in folders {
+        if !projects.iter().any(|project| project.key == folder) {
+            writeln!(
+                out,
+                "warning: no project has the key {folder}, so its documents are not used"
+            )?;
+        }
+    }
+    Ok(())
+}
+
 /// # Errors
 /// A file cannot be read, or the database fails.
 pub async fn knowledge(state: &AppState, action: KnowledgeAction, out: &mut impl Write) -> anyhow::Result<()> {
@@ -64,6 +81,7 @@ pub async fn knowledge(state: &AppState, action: KnowledgeAction, out: &mut impl
                 writeln!(out, "removed {source}")?;
             }
             writeln!(out, "{} unchanged", report.unchanged)?;
+            warn_of_unknown_folders(state, out).await?;
         }
         KnowledgeAction::Reindex => writeln!(out, "{} documents indexed", state.knowledge.reindex().await?)?,
         KnowledgeAction::List => {

@@ -27,6 +27,8 @@ pub struct Me {
     pub display_name: String,
     pub role_name: String,
     pub permissions: Vec<String>,
+    /// Has the protected Admin role, which sees every project.
+    pub is_admin: bool,
     pub organization_name: String,
 }
 

@@ -3,6 +3,7 @@
 use axum::http::Method;
 use axum::routing::{delete, get, patch, post};
 use itsuport_core::auth::{Guard, GuardedRouter};
+use itsuport_projects::PROJECT_MANAGE;
 
 use crate::dto::TaxonomyKind;
 use crate::handlers;
@@ -19,23 +20,27 @@ fn paths(kind: TaxonomyKind) -> (&'static str, &'static str, &'static str) {
 }
 
 pub fn routes() -> GuardedRouter<TaxonomyServices> {
-    let manage = Guard::AnyOf(&[TAXONOMY_MANAGE]);
     TaxonomyKind::ALL
         .into_iter()
         .fold(GuardedRouter::new(), |router, kind| {
             let (public, admin, entry) = paths(kind);
+            let manage = if kind.is_per_project() {
+                Guard::AnyOf(&[PROJECT_MANAGE])
+            } else {
+                Guard::AnyOf(&[TAXONOMY_MANAGE])
+            };
             router
                 .route(
                     Method::GET,
                     public,
                     Guard::SignedIn,
-                    get(move |state| handlers::list(state, kind, true)),
+                    get(move |state, caller, query| handlers::choices(state, kind, caller, query)),
                 )
                 .route(
                     Method::GET,
                     admin,
                     manage,
-                    get(move |state| handlers::list(state, kind, false)),
+                    get(move |state, caller, query| handlers::list(state, kind, caller, query)),
                 )
                 .route(
                     Method::POST,

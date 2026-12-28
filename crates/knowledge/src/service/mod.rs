@@ -98,6 +98,7 @@ impl KnowledgeServices {
         let title = split::title(text).unwrap_or(source);
         let document = DocumentRow {
             source: source.to_owned(),
+            folder: source.split_once('/').map(|(folder, _)| folder.to_owned()),
             title: title.to_owned(),
             version: version(text),
             updated_at: self.clock.now(),
@@ -154,13 +155,13 @@ impl KnowledgeServices {
         Ok(repository::list(self.db.reader()).await?)
     }
 
-    /// The passages that fit `question` best.
+    /// The passages that fit `question` best, from shared documents and those of the project.
     ///
     /// # Errors
     /// The database fails.
-    pub async fn search(&self, question: &str, limit: u32) -> Result<Vec<Passage>, sqlx::Error> {
+    pub async fn search(&self, project_key: &str, question: &str, limit: u32) -> Result<Vec<Passage>, sqlx::Error> {
         match match_expression(question) {
-            Some(expression) => repository::search(self.db.reader(), &expression, limit).await,
+            Some(expression) => repository::search(self.db.reader(), project_key, &expression, limit).await,
             None => Ok(Vec::new()),
         }
     }
