@@ -26,7 +26,7 @@ async fn the_fake_follows_any_schema() -> anyhow::Result<()> {
         "type": "object",
         "properties": {
             "title": { "type": "string" },
-            "area_id": { "type": ["string", "null"], "enum": ["a", null] },
+            "area_id": { "anyOf": [{ "type": "string", "enum": ["a"] }, { "type": "null" }] },
             "steps": { "type": "array", "items": { "type": "string" } },
             "ready": { "type": "boolean" },
         },

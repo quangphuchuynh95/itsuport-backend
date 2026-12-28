@@ -39,9 +39,9 @@ fn one_of(entries: &[TaxonomyEntry]) -> Value {
     if entries.is_empty() {
         return json!({ "type": "null" });
     }
-    let mut ids: Vec<Value> = entries.iter().map(|entry| json!(entry.id)).collect();
-    ids.push(Value::Null);
-    json!({ "type": ["string", "null"], "enum": ids })
+    let ids: Vec<&str> = entries.iter().map(|entry| entry.id.as_str()).collect();
+    // The Claude API refuses an `enum` beside a list of types.
+    json!({ "anyOf": [{ "type": "string", "enum": ids }, { "type": "null" }] })
 }
 
 /// The JSON schema of [`Extraction`]. Every key is required; what is unknown is null or empty.

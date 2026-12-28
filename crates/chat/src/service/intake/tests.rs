@@ -3,6 +3,7 @@ use itsuport_core::clock::{Clock, SystemClock};
 use itsuport_core::config::AppInfoConfig;
 use itsuport_integrations::ai::{AiProvider, FakeAi, Part, Role};
 use itsuport_knowledge::Passage;
+use itsuport_taxonomy::TaxonomyEntry;
 use itsuport_tickets::{ResolutionOutcome, Ticket, TicketContent, TicketHeader, TicketStatus};
 use serde_json::json;
 
@@ -63,6 +64,28 @@ async fn the_schema_and_the_extraction_agree() -> anyhow::Result<()> {
     assert_eq!(schema["required"].as_array().map(Vec::len), keys);
     assert_eq!(schema["additionalProperties"], json!(false));
     Ok(())
+}
+
+#[test]
+fn a_choice_is_a_known_id_or_null() {
+    let area = TaxonomyEntry {
+        id: "vpn".to_owned(),
+        name: "VPN".to_owned(),
+        description: String::new(),
+        sort_order: 0,
+        active: true,
+        is_default: false,
+        rank: 0,
+        is_urgent: false,
+    };
+    let choices = Choices {
+        areas: vec![area],
+        ..Choices::default()
+    };
+    let properties = &schema(&choices)["properties"];
+    let expected = json!({ "anyOf": [{ "type": "string", "enum": ["vpn"] }, { "type": "null" }] });
+    assert_eq!(properties["area_id"], expected);
+    assert_eq!(properties["category_id"], json!({ "type": "null" }));
 }
 
 #[test]

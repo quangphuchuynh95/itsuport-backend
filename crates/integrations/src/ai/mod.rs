@@ -76,6 +76,7 @@ pub trait AiProvider: Send + Sync + Debug {
     /// Answers with JSON that follows `schema`. Callers still validate it.
     ///
     /// In the schema every object lists all its keys as `required` and sets `additionalProperties` to false.
+    /// An `enum` that may be null is an `anyOf` of the enum and `{"type": "null"}`.
     async fn extract(&self, prompt: &Prompt, schema: &Value) -> Result<Value, AiError>;
 
     /// Answers with text while it is written.
