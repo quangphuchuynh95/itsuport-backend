@@ -27,9 +27,8 @@ pub struct TicketRow {
 }
 
 pub(super) const COLUMNS: &str = "id, reference, conversation_id, project_id, reporter_id, title, description, area_id,
-    category_id, priority_id, impact, environment, reproduction_steps, expected_behavior, actual_behavior,
-    error_details, attempted_solutions, missing_information, status, resolution_outcome, revision, created_at,
-    updated_at, closed_at";
+    category_id, priority_id, impact, environment, error_details, attempted_solutions, missing_information, status,
+    resolution_outcome, revision, created_at, updated_at, closed_at";
 
 async fn one(
     executor: impl SqliteExecutor<'_>,
@@ -89,8 +88,7 @@ pub async fn update(tx: &mut SqliteConnection, row: &TicketRow) -> Result<(), sq
     let content = &row.content;
     sqlx::query(
         "UPDATE tickets SET title = ?, description = ?, area_id = ?, category_id = ?, priority_id = ?, impact = ?,
-                environment = ?, reproduction_steps = ?, expected_behavior = ?, actual_behavior = ?,
-                error_details = ?, attempted_solutions = ?, missing_information = ?, status = ?,
+                environment = ?, error_details = ?, attempted_solutions = ?, missing_information = ?, status = ?,
                 resolution_outcome = ?, revision = ?, updated_at = ?, closed_at = ?
          WHERE id = ?",
     )
@@ -101,9 +99,6 @@ pub async fn update(tx: &mut SqliteConnection, row: &TicketRow) -> Result<(), sq
     .bind(&content.priority_id)
     .bind(&content.impact)
     .bind(&content.environment)
-    .bind(Json(&content.reproduction_steps))
-    .bind(&content.expected_behavior)
-    .bind(&content.actual_behavior)
     .bind(&content.error_details)
     .bind(Json(&content.attempted_solutions))
     .bind(Json(&content.missing_information))

@@ -322,7 +322,7 @@ export type Ticket = { reporter_email: string,
 /**
  * Fields that a person set and the AI leaves alone.
  */
-locked_fields: Array<string>, id: string, reference: string, conversation_id: string, status: TicketStatus, resolution_outcome: ResolutionOutcome, project_id: string, project_name: string, reporter_id: string, reporter_name: string, area_name: string | null, category_name: string | null, priority_name: string | null, is_urgent: boolean, revision: number, created_at: string, updated_at: string, title: string, description: string, area_id: string | null, category_id: string | null, priority_id: string | null, impact: string, environment: string | null, reproduction_steps: Array<string>, expected_behavior: string | null, actual_behavior: string | null, error_details: string | null, attempted_solutions: Array<string>, missing_information: Array<string>, };
+locked_fields: Array<string>, id: string, reference: string, conversation_id: string, status: TicketStatus, resolution_outcome: ResolutionOutcome, project_id: string, project_name: string, reporter_id: string, reporter_name: string, area_name: string | null, category_name: string | null, priority_name: string | null, is_urgent: boolean, revision: number, created_at: string, updated_at: string, title: string, description: string, area_id: string | null, category_id: string | null, priority_id: string | null, impact: string, environment: string | null, error_details: string | null, attempted_solutions: Array<string>, missing_information: Array<string>, };
 
 export type TicketAction = { ticket_id: string, 
 /**
@@ -367,7 +367,7 @@ export type TicketUpdate = {
 /**
  * The revision the client saw.
  */
-revision: number, title?: string, description?: string, area_id?: string | null, category_id?: string, priority_id?: string, impact?: string, environment?: string | null, reproduction_steps?: Array<string>, expected_behavior?: string | null, actual_behavior?: string | null, error_details?: string | null, attempted_solutions?: Array<string>, missing_information?: Array<string>, };
+revision: number, title?: string, description?: string, area_id?: string | null, category_id?: string, priority_id?: string, impact?: string, environment?: string | null, error_details?: string | null, attempted_solutions?: Array<string>, missing_information?: Array<string>, };
 
 /**
  * A user as admins see it.

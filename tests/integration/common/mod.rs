@@ -254,8 +254,8 @@ impl TestApp {
 pub fn extraction(fields: Value) -> Value {
     let mut value = json!({
         "scope": "on_topic", "reply_language": "en", "title": "", "description": "", "area_id": null,
-        "category_id": null, "priority_id": null, "impact": "", "environment": null, "reproduction_steps": [],
-        "expected_behavior": null, "actual_behavior": null, "error_details": null, "attempted_solutions": [],
+        "category_id": null, "priority_id": null, "impact": "", "environment": null,
+        "error_details": null, "attempted_solutions": [],
         "missing_information": [], "new_facts": null, "wants_human": false, "next_step": "ask",
         "questions": [],
     });

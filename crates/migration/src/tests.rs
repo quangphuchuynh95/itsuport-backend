@@ -70,3 +70,40 @@ async fn projects_keep_categories_and_documents() -> anyhow::Result<()> {
     assert!(broken.is_empty());
     Ok(())
 }
+
+#[tokio::test]
+async fn removed_fields_leave_the_rest_of_a_ticket() -> anyhow::Result<()> {
+    let folder = tempfile::tempdir()?;
+    let pool = open(&folder).await?;
+    let old = MIGRATOR
+        .iter()
+        .filter(|migration| migration.version < 20_261_228_125_500);
+    Migrator::with_migrations(old.cloned().collect()).run(&pool).await?;
+    sqlx::raw_sql(
+        "INSERT INTO users SELECT 'ann', 'ann', 'ann', id, 'active', '', '' FROM roles LIMIT 1;
+         INSERT INTO projects VALUES ('p', 'web', 'Web', '', '', 0, 1, '', '');
+         INSERT INTO conversations (id, owner_id, project_id, idempotency_key, created_at, last_message_at)
+         VALUES ('c', 'ann', 'p', 'k', '', '');
+         INSERT INTO tickets (id, number, reference, conversation_id, project_id, reporter_id, title, description,
+                              reproduction_steps, expected_behavior, status, resolution_outcome, created_at, updated_at)
+         VALUES ('t', 1, 'IT-1', 'c', 'p', 'ann', 'VPN drops', 'Every hour', '[\"Connect\"]', 'It stays', 'closed',
+                 'unknown', '', '');
+         INSERT INTO ticket_field_locks (ticket_id, field, locked_by, created_at)
+         VALUES ('t', 'title', 'ann', ''), ('t', 'expected_behavior', 'ann', '');",
+    )
+    .execute(&pool)
+    .await?;
+    up(&pool).await?;
+    let found: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT description, closed_at FROM tickets
+         WHERE number IN (SELECT rowid FROM tickets_fts WHERE tickets_fts MATCH 'vpn')",
+    )
+    .fetch_all(&pool)
+    .await?;
+    assert_eq!(found, [("Every hour".to_owned(), None)]);
+    let locks: Vec<String> = sqlx::query_scalar("SELECT field FROM ticket_field_locks")
+        .fetch_all(&pool)
+        .await?;
+    assert_eq!(locks, ["title"]);
+    Ok(())
+}

@@ -25,7 +25,7 @@ Activity is append-only.
 ## 3. Field ownership
 
 A field edited by a handler is recorded in `ticket_field_locks`, and AI updates skip it. The AI may still append to
-`missing_information`, `attempted_solutions` and `reproduction_steps`, and add a marked addendum to the description.
+`missing_information` and `attempted_solutions`, and add a marked addendum to the description.
 
 ## 4. References
 

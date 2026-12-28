@@ -43,7 +43,8 @@ questions about this report and messages that are only partly about something el
 - reply_language: `vi` when the newest employee messages are in Vietnamese, else `en`.
 - Write in this language: {language}. Keep error messages, names and commands as they are.
 - title: one short line that names the problem, requirement or idea. description: the facts, for the team. For a \
-problem what happens; for a requirement or an idea who wants what and why. Leave out what is off topic.
+problem what happens and, if it was said, how to make it happen and what should happen instead; for a requirement \
+or an idea who wants what and why. Leave out what is off topic.
 - impact: who is affected or gains, and how much, or an empty string when unknown.
 - What nobody said is null or an empty list. missing_information lists what the team still needs, most important \
 first, and leaves out what was answered, cannot be known by the employee or stands in <project>.

@@ -23,10 +23,6 @@ pub struct TicketContent {
     pub priority_id: Option<String>,
     pub impact: String,
     pub environment: Option<String>,
-    #[sqlx(json)]
-    pub reproduction_steps: Vec<String>,
-    pub expected_behavior: Option<String>,
-    pub actual_behavior: Option<String>,
     pub error_details: Option<String>,
     #[sqlx(json)]
     pub attempted_solutions: Vec<String>,
@@ -56,11 +52,6 @@ pub struct TicketUpdate {
     pub impact: Option<String>,
     #[serde(default, deserialize_with = "nullable")]
     pub environment: Option<Option<String>>,
-    pub reproduction_steps: Option<Vec<String>>,
-    #[serde(default, deserialize_with = "nullable")]
-    pub expected_behavior: Option<Option<String>>,
-    #[serde(default, deserialize_with = "nullable")]
-    pub actual_behavior: Option<Option<String>>,
     #[serde(default, deserialize_with = "nullable")]
     pub error_details: Option<Option<String>>,
     pub attempted_solutions: Option<Vec<String>>,
@@ -85,21 +76,12 @@ impl TicketUpdate {
             ("description", description),
             ("impact", self.impact.as_deref()),
             ("environment", self.environment.as_ref().and_then(Option::as_deref)),
-            (
-                "expected_behavior",
-                self.expected_behavior.as_ref().and_then(Option::as_deref),
-            ),
-            (
-                "actual_behavior",
-                self.actual_behavior.as_ref().and_then(Option::as_deref),
-            ),
             ("error_details", self.error_details.as_ref().and_then(Option::as_deref)),
         ];
         for (field, text) in texts {
             problems.require(text.is_none_or(|text| fits(text, limits::TEXT)), field);
         }
         let lists = [
-            ("reproduction_steps", &self.reproduction_steps),
             ("attempted_solutions", &self.attempted_solutions),
             ("missing_information", &self.missing_information),
         ];
@@ -129,8 +111,6 @@ impl TicketUpdate {
         let nullable = [
             (self.area_id, &mut content.area_id),
             (self.environment, &mut content.environment),
-            (self.expected_behavior, &mut content.expected_behavior),
-            (self.actual_behavior, &mut content.actual_behavior),
             (self.error_details, &mut content.error_details),
         ];
         for (new, field) in nullable {
@@ -139,7 +119,6 @@ impl TicketUpdate {
             }
         }
         let lists = [
-            (self.reproduction_steps, &mut content.reproduction_steps),
             (self.attempted_solutions, &mut content.attempted_solutions),
             (self.missing_information, &mut content.missing_information),
         ];
