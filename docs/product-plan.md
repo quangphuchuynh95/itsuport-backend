@@ -118,9 +118,9 @@ The employee can:
 - Optionally pick the affected **Area** (for example Customer Web, Mini app, or Admin panel) before describing the problem. If they skip it, the AI infers the area.
 - Describe the problem, requirement or idea in natural language.
 - Attach screenshots and relevant logs.
-- Answer the AI's questions interactively.
+- Answer the AI's questions by choosing options or writing an own answer. Every question can be skipped.
 - Confirm whether a recommended workaround helped.
-- Review the AI-generated issue summary and submit it.
+- Review the AI-generated issue summary, and submit it at any time. A report that is clear goes to the team by itself.
 - After submission, **add more information through the AI chat**. The AI updates the ticket details, and the status does not change.
 - **Mark the ticket resolved** when the problem is gone.
 - **Reopen** a ticket in `resolved`, which returns it to `open`.
@@ -150,13 +150,13 @@ Language selection is automatic where feasible. Chat uses the employee's languag
 
 1. Persist the employee's first substantive message (with their project and optional area pick), and create a local ticket in `collecting`.
 2. Determine the likely area (unless the employee picked one), category, impact, and priority from the **active** taxonomy entries.
-3. Ask focused follow-up questions only when information is missing. If the area is ambiguous, offer the active areas as quick-pick options.
+3. Ask focused follow-up questions only when information is missing. Up to three questions come as one form with likely answers to choose from and room for an own answer. If the area is ambiguous, offer the active areas as options. Never repeat a question, and never hold a report back for details that are only nice to have.
 4. Retrieve relevant approved knowledge-base passages when useful.
 5. For a problem, suggest at most three safe, reversible steps from documents, the project's context or, labelled as such, general knowledge. Do not invent policies or execute infrastructure actions. Skip troubleshooting when the employee asks for immediate human help or the priority is marked `is_urgent`.
    Something that is not a report gets a fixed refusal and no other answer. The ticket stays, in the category Off-topic.
 6. Generate and validate the structured ticket.
 7. Record whether the employee confirms a workaround or needs the technical team.
-8. On confirmation (or when the idle deadline passes), move the ticket to `open`. If a workaround was confirmed, move it to `resolved` with outcome `workaround_confirmed`.
+8. When the team could start, no new question is left or the employee asks for a person, move the ticket to `open` together with the reply. The same happens on confirmation and when the idle deadline passes. If a workaround was confirmed, move it to `resolved` with outcome `workaround_confirmed`.
 9. Show the reference (for example `IT-1042`) immediately.
 10. After submission, additional employee messages trigger an AI **details update**. The AI may append to or refine descriptive fields and `missing_information`. This bumps `revision` and writes an activity entry, but never changes status. The AI never overwrites a field that a handler has edited (see §8).
 
@@ -166,7 +166,7 @@ Language selection is automatic where feasible. Chat uses the employee's languag
 
 | From | To | Allowed actor |
 | --- | --- | --- |
-| `collecting` | `open` | Reporter (`ticket.confirm`), idle-timeout job |
+| `collecting` | `open` | Reporter (`ticket.confirm`), AI (the report is clear), idle-timeout job |
 | `collecting` | `resolved` | Reporter confirms an AI workaround |
 | `open` | `in_progress` | Handler (`ticket.change_status`) |
 | `open`, `in_progress` | `resolved` | Handler (`ticket.change_status`); reporter (`ticket.resolve`) |
@@ -181,7 +181,7 @@ Resolution outcome: `unknown`, `workaround_confirmed`, `requires_team`, `resolve
 
 Every substantive issue is recorded. A request for immediate human help or a high-impact incident must not be delayed by unnecessary troubleshooting.
 
-Use one ticket per conversation. If the employee raises several distinct issues, ask them to create a separate report. Confirmation improves the ticket but is not required: the idle deadline submits it automatically.
+Use one ticket per conversation. If the employee raises several distinct issues, ask them to create a separate report. Confirmation is not required: a clear report opens by itself, and the idle deadline submits the others.
 
 ### Ticket contract
 
@@ -347,7 +347,7 @@ All mutation commands require a unique `id`. A retry of an unacknowledged comman
 | `session.ready` | No | Conversation ID and latest replayed sequence; live session is ready |
 | `session.reset_required` | No | Historical cursor unavailable; fetch the current snapshot with its sequence and reconnect |
 | `ack` | No | Command accepted, correlated by `reply_to`, with the committed sequence where applicable |
-| `message.created` | Yes | Full committed employee or assistant message, role, message ID, timestamp |
+| `message.created` | Yes | Full committed employee or assistant message, role, message ID, timestamp, and the `questions` of an assistant message (`text`, `options[]`, `multiple`) if it has any |
 | `generation.started` | Yes | Generation ID, target assistant message ID |
 | `message.delta` | No | Generation ID, message ID, chunk index, streamed text |
 | `generation.failed` | Yes | Generation ID and safe failure code |

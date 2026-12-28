@@ -9,7 +9,7 @@ Details: product plan [§4](../docs/product-plan.md#4-ai-assisted-intake-and-tic
 - The statuses are `collecting`, `open`, `in_progress`, `resolved` and `closed`. The transition table with its actors is in
   the product plan; implement it once, as one pure function that REST, the WebSocket and jobs all call.
 - The backend sets the resolution outcome from the transition and the actor.
-- The AI never changes a status.
+- The AI only opens a report that is `collecting` ([B07 §6](B07-ai-and-knowledge.md#6-task)). It changes no other status.
 
 ## 2. Writes
 
