@@ -11,7 +11,8 @@ use ts_rs::TS;
 pub use content::{TicketContent, TicketUpdate, fit_list, fit_text, limits};
 pub use query::{BoardQuery, ReporterQuery, SortOrder, TicketFilter, TicketQuery, TicketSort};
 pub use views::{
-    ActivityActor, BoardColumn, FieldChange, Ticket, TicketActivity, TicketBoard, TicketHeader, TicketSummary,
+    ActivityActor, ArchivedCount, BoardColumn, FieldChange, Ticket, TicketActivity, TicketBoard, TicketHeader,
+    TicketSummary,
 };
 
 /// The lifecycle of a ticket (product plan §4).
@@ -58,6 +59,16 @@ pub enum ActorKind {
 #[serde(deny_unknown_fields)]
 pub struct StatusChange {
     pub to: TicketStatus,
+    /// The revision the client saw.
+    #[ts(type = "number")]
+    pub revision: i64,
+}
+
+/// Archives a closed ticket or restores it.
+#[derive(Debug, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct ArchiveChange {
+    pub archived: bool,
     /// The revision the client saw.
     #[ts(type = "number")]
     pub revision: i64,

@@ -30,6 +30,7 @@ fn ticket() -> Ticket {
             category_name: None,
             priority_name: None,
             is_urgent: false,
+            archived: false,
             revision: 1,
             created_at: now,
             updated_at: now,

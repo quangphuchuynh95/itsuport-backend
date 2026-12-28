@@ -1,5 +1,6 @@
 //! Ticket rules. Every write goes through [`TicketServices::store`] (rules/B06 §2).
 
+mod archive;
 mod handle;
 mod merge;
 mod read;

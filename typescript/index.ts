@@ -17,6 +17,20 @@ name: string | null, };
 export type ActorKind = "handler" | "reporter" | "ai" | "system";
 
 /**
+ * Archives a closed ticket or restores it.
+ */
+export type ArchiveChange = { archived: boolean, 
+/**
+ * The revision the client saw.
+ */
+revision: number, };
+
+/**
+ * How many tickets were archived.
+ */
+export type ArchivedCount = { archived: number, };
+
+/**
  * A file as clients see it. Its content is at `/api/v1/attachments/{id}`.
  */
 export type Attachment = { id: string, file_name: string, content_type: string, size_bytes: number, };
@@ -322,7 +336,11 @@ export type Ticket = { reporter_email: string,
 /**
  * Fields that a person set and the AI leaves alone.
  */
-locked_fields: Array<string>, id: string, reference: string, conversation_id: string, status: TicketStatus, resolution_outcome: ResolutionOutcome, project_id: string, project_name: string, reporter_id: string, reporter_name: string, area_name: string | null, category_name: string | null, priority_name: string | null, is_urgent: boolean, revision: number, created_at: string, updated_at: string, title: string, description: string, area_id: string | null, category_id: string | null, priority_id: string | null, impact: string, environment: string | null, error_details: string | null, attempted_solutions: Array<string>, missing_information: Array<string>, };
+locked_fields: Array<string>, id: string, reference: string, conversation_id: string, status: TicketStatus, resolution_outcome: ResolutionOutcome, project_id: string, project_name: string, reporter_id: string, reporter_name: string, area_name: string | null, category_name: string | null, priority_name: string | null, is_urgent: boolean, 
+/**
+ * Taken off the board and the list. Only for `closed`.
+ */
+archived: boolean, revision: number, created_at: string, updated_at: string, title: string, description: string, area_id: string | null, category_id: string | null, priority_id: string | null, impact: string, environment: string | null, error_details: string | null, attempted_solutions: Array<string>, missing_information: Array<string>, };
 
 export type TicketAction = { ticket_id: string, 
 /**
@@ -332,7 +350,8 @@ revision: number, };
 
 export type TicketActivity = { id: string, actor: ActivityActor, 
 /**
- * `created`, `submitted`, `status_changed`, `fields_edited`, `details_updated` or `attachments_added`.
+ * `created`, `submitted`, `status_changed`, `fields_edited`, `details_updated`, `attachments_added`,
+ * `archived` or `restored`.
  */
 action: string, 
 /**
@@ -358,7 +377,11 @@ export type TicketStatus = "collecting" | "open" | "in_progress" | "resolved" | 
 /**
  * A row of the list, a card of the board and an entry of the reporter's own list.
  */
-export type TicketSummary = { title: string, id: string, reference: string, conversation_id: string, status: TicketStatus, resolution_outcome: ResolutionOutcome, project_id: string, project_name: string, reporter_id: string, reporter_name: string, area_name: string | null, category_name: string | null, priority_name: string | null, is_urgent: boolean, revision: number, created_at: string, updated_at: string, };
+export type TicketSummary = { title: string, id: string, reference: string, conversation_id: string, status: TicketStatus, resolution_outcome: ResolutionOutcome, project_id: string, project_name: string, reporter_id: string, reporter_name: string, area_name: string | null, category_name: string | null, priority_name: string | null, is_urgent: boolean, 
+/**
+ * Taken off the board and the list. Only for `closed`.
+ */
+archived: boolean, revision: number, created_at: string, updated_at: string, };
 
 /**
  * A handler's edit. Absent keys keep their value; `null` clears.

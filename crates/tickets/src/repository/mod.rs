@@ -24,11 +24,13 @@ pub struct TicketRow {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub closed_at: Option<Timestamp>,
+    /// Only for `closed`.
+    pub archived_at: Option<Timestamp>,
 }
 
 pub(super) const COLUMNS: &str = "id, reference, conversation_id, project_id, reporter_id, title, description, area_id,
     category_id, priority_id, impact, environment, error_details, attempted_solutions, missing_information, status,
-    resolution_outcome, revision, created_at, updated_at, closed_at";
+    resolution_outcome, revision, created_at, updated_at, closed_at, archived_at";
 
 async fn one(
     executor: impl SqliteExecutor<'_>,
@@ -89,7 +91,7 @@ pub async fn update(tx: &mut SqliteConnection, row: &TicketRow) -> Result<(), sq
     sqlx::query(
         "UPDATE tickets SET title = ?, description = ?, area_id = ?, category_id = ?, priority_id = ?, impact = ?,
                 environment = ?, error_details = ?, attempted_solutions = ?, missing_information = ?, status = ?,
-                resolution_outcome = ?, revision = ?, updated_at = ?, closed_at = ?
+                resolution_outcome = ?, revision = ?, updated_at = ?, closed_at = ?, archived_at = ?
          WHERE id = ?",
     )
     .bind(&content.title)
@@ -107,6 +109,7 @@ pub async fn update(tx: &mut SqliteConnection, row: &TicketRow) -> Result<(), sq
     .bind(row.revision)
     .bind(row.updated_at)
     .bind(row.closed_at)
+    .bind(row.archived_at)
     .bind(&row.id)
     .execute(tx)
     .await?;

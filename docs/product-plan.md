@@ -134,6 +134,7 @@ Language selection is automatic where feasible. Chat uses the employee's languag
 - **List view** (`/tickets`) filters by status, project, area, category, priority, reporter, and created date range. It has full-text search on title and description, sortable columns, and cursor pagination.
 - **Kanban board** (`/tickets/board`) has fixed columns `open`, `in_progress`, `resolved`, `closed`. Dragging a card changes the status (`ticket.change_status`), and the board can be filtered by project, area, category, and priority. Each column loads a limited page with "load more". The board loads over REST and refreshes on navigation or when the user refreshes; there are no live push updates.
 - **Ticket detail** (`/tickets/:id`) shows the full intake conversation (read-only) and attachments. It allows editing title, description, area, category, priority, impact, environment, and error details (`ticket.edit_fields`). It also has status controls and the **activity history** (`ticket.view_activity`).
+- **Archiving** (`ticket.change_status`) takes a closed ticket off the board and the list. It is possible per ticket, or for the whole closed column with its filters. A filter of the list shows archived tickets, which can be restored. Reporters notice nothing.
 - Every handler write carries the ticket `revision`. A stale revision returns `409 conflict`, and the UI asks the handler to reload.
 - Handlers do not message employees in this release.
 
@@ -176,6 +177,8 @@ Language selection is automatic where feasible. Chat uses the employee's languag
 | `closed` | `open` | Handler (`ticket.change_status`) |
 
 `collecting` tickets do not appear on the kanban board. Handlers can see them in the list view with an explicit status filter. Employees cannot reopen `closed` tickets.
+
+Archived is a mark on a `closed` ticket (`archived_at`), not a status. Leaving `closed` removes it. Nothing is deleted.
 
 Resolution outcome: `unknown`, `workaround_confirmed`, `requires_team`, `resolved_by_reporter`, `resolved_by_team`. The backend sets the outcome from the transition and actor. Reopening resets it to `requires_team`.
 
@@ -507,6 +510,8 @@ REST handles authentication, initial page data, handler and admin operations, an
 | GET | `/api/v1/tickets/{id}` | Ticket detail |
 | PATCH | `/api/v1/tickets/{id}` | Edit fields; body includes `revision` |
 | POST | `/api/v1/tickets/{id}/status` | Transition status; body includes `to` and `revision` |
+| POST | `/api/v1/tickets/{id}/archive` | Archive or restore a closed ticket; body includes `archived` and `revision` |
+| POST | `/api/v1/tickets/board/archive` | Archive all closed tickets that match the filters of the board; returns their number |
 | GET | `/api/v1/tickets/{id}/activity` | Activity history |
 | GET | `/api/v1/tickets/{id}/conversation` | Read-only intake conversation for handlers |
 

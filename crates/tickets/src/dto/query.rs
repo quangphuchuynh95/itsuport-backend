@@ -42,6 +42,9 @@ pub struct TicketQuery {
     pub created_from: Option<Timestamp>,
     pub created_to: Option<Timestamp>,
     pub q: Option<String>,
+    /// Only archived tickets. Default: only the others.
+    #[serde(default)]
+    pub archived: bool,
     #[serde(default)]
     pub sort: TicketSort,
     #[serde(default)]
@@ -82,6 +85,24 @@ pub struct TicketFilter {
     /// Exclusive.
     pub created_to: Option<Timestamp>,
     pub text: Option<String>,
+    /// `None`: archived or not.
+    pub archived: Option<bool>,
+}
+
+impl BoardQuery {
+    /// The cards of one column.
+    pub fn filter(&self, scope: ProjectScope, status: TicketStatus) -> TicketFilter {
+        TicketFilter {
+            statuses: vec![status],
+            scope,
+            project_id: self.project_id.clone(),
+            area_id: self.area_id.clone(),
+            category_id: self.category_id.clone(),
+            priority_id: self.priority_id.clone(),
+            archived: Some(false),
+            ..TicketFilter::default()
+        }
+    }
 }
 
 impl TicketQuery {
@@ -105,6 +126,7 @@ impl TicketQuery {
             created_from: self.created_from,
             created_to: self.created_to,
             text: self.q.clone(),
+            archived: Some(self.archived),
         })
     }
 }

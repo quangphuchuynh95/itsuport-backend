@@ -95,7 +95,7 @@ async fn removed_fields_leave_the_rest_of_a_ticket() -> anyhow::Result<()> {
     .await?;
     up(&pool).await?;
     let found: Vec<(String, Option<String>)> = sqlx::query_as(
-        "SELECT description, closed_at FROM tickets
+        "SELECT description, archived_at FROM tickets
          WHERE number IN (SELECT rowid FROM tickets_fts WHERE tickets_fts MATCH 'vpn')",
     )
     .fetch_all(&pool)

@@ -184,3 +184,32 @@ async fn a_project_with_reports_cannot_be_deleted() -> anyhow::Result<()> {
     assert_eq!(delete(PROJECT).await?.0, 409);
     Ok(())
 }
+
+#[tokio::test]
+async fn archiving_needs_its_permission_and_the_project() -> anyhow::Result<()> {
+    let app = TestApp::new().await?;
+    let (ann, handler) = (app.user(EMPLOYEE).await?, app.user(HANDLER).await?);
+    let id = app.conversation(&ann).await?;
+    app.chat(&ann, &id, 0).await?.say("VPN").await?;
+    sqlx::query("UPDATE tickets SET status = 'closed'")
+        .execute(app.state.db.writer())
+        .await?;
+    let snapshot = format!("/api/v1/conversations/{id}");
+    let ticket = app.get(&snapshot, Some(&ann)).await?.1["ticket"].clone();
+    let one = format!("/api/v1/tickets/{}/archive", text(&ticket["id"]));
+    let all = "/api/v1/tickets/board/archive";
+    let change = json!({ "archived": true, "revision": ticket["revision"] });
+    let post =
+        async |path: &str, user: &User, body: &Value| app.call(Method::POST, path, Some(user), body.clone()).await;
+    assert_eq!(post(&one, &ann, &change).await?.0, 403);
+    assert_eq!(post(all, &ann, &json!({})).await?.0, 403);
+
+    let stranger = app.user(HANDLER).await?;
+    remove(&app, &app.user(MANAGER).await?, &stranger).await?;
+    assert_eq!(post(&one, &stranger, &change).await?.0, 404);
+    assert_eq!(post(all, &stranger, &json!({})).await?.1, json!({ "archived": 0 }));
+    assert_eq!(post(all, &handler, &json!({})).await?.1, json!({ "archived": 1 }));
+    let list = app.get("/api/v1/tickets?archived=true", Some(&handler)).await?.1;
+    assert_eq!(list["items"][0]["archived"], true, "{list}");
+    Ok(())
+}

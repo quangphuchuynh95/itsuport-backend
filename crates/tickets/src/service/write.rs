@@ -52,6 +52,7 @@ fn differences(before: &TicketRow, after: &TicketRow) -> Result<Vec<FieldChange>
                 "resolution_outcome".to_owned(),
                 serde_json::to_value(row.resolution_outcome)?,
             ),
+            ("archived_at".to_owned(), serde_json::to_value(row.archived_at)?),
         ];
         if let Value::Object(content) = serde_json::to_value(&row.content)? {
             fields.extend(content);
@@ -96,6 +97,7 @@ impl TicketServices {
             created_at: now,
             updated_at: now,
             closed_at: None,
+            archived_at: None,
         };
         repository::insert(&mut *tx, &row, number).await?;
         if row.content.area_id.is_some() {
@@ -158,6 +160,7 @@ impl TicketServices {
         let outcome = transition(before.status, to, actor.0, before.resolution_outcome).ok_or(ErrorCode::Conflict)?;
         let mut after = before.clone();
         after.status = to;
+        after.archived_at = None;
         after.resolution_outcome = outcome;
         let submitted = before.status == TicketStatus::Collecting;
         if submitted {

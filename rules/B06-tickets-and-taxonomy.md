@@ -35,6 +35,8 @@ A field edited by a handler is recorded in `ticket_field_locks`, and AI updates 
 
 - Everyone sees only tickets of [their projects](B10-projects.md#2-access), and employees only their own ones. `collecting` tickets are never on the board and are listed only with an explicit filter.
 - Filters use indexes, text search uses FTS5, and pages use keyset cursors. The board has one cursor per column.
+- The board and the list leave out archived tickets; the list shows them with `archived=true`. Only `closed` tickets can be
+  archived, and leaving `closed` ends it. Reporters see their archived tickets as before.
 - Moving a card calls the same transition endpoint as the detail page.
 
 ## 6. Taxonomy

@@ -81,6 +81,11 @@ fn push_filter(query: &mut QueryBuilder<Sqlite>, filter: &TicketFilter) {
     }
     query.push(")");
     push_scope(query, &filter.scope);
+    match filter.archived {
+        Some(true) => query.push(" AND archived_at IS NOT NULL"),
+        Some(false) => query.push(" AND archived_at IS NULL"),
+        None => query,
+    };
     let ids = [
         (" AND project_id = ", &filter.project_id),
         (" AND area_id = ", &filter.area_id),

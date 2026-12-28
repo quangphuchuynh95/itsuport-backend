@@ -9,8 +9,8 @@ use itsuport_identity::UserName;
 use serde::Deserialize;
 
 use crate::dto::{
-    BoardQuery, ReporterQuery, StatusChange, Ticket, TicketActivity, TicketBoard, TicketQuery, TicketSummary,
-    TicketUpdate,
+    ArchiveChange, ArchivedCount, BoardQuery, ReporterQuery, StatusChange, Ticket, TicketActivity, TicketBoard,
+    TicketQuery, TicketSummary, TicketUpdate,
 };
 use crate::service::TicketServices;
 
@@ -72,6 +72,23 @@ pub async fn change_status(
     Json(change): Json<StatusChange>,
 ) -> Result<axum::Json<Ticket>, AppError> {
     services.change_status(&caller, &id, change).await.map(axum::Json)
+}
+
+pub async fn archive(
+    State(services): Services,
+    caller: CurrentUser,
+    Path(id): Path<String>,
+    Json(change): Json<ArchiveChange>,
+) -> Result<axum::Json<Ticket>, AppError> {
+    services.archive(&caller, &id, change).await.map(axum::Json)
+}
+
+pub async fn archive_closed(
+    State(services): Services,
+    caller: CurrentUser,
+    Params(query): Params<BoardQuery>,
+) -> Result<axum::Json<ArchivedCount>, AppError> {
+    services.archive_closed(&caller, &query).await.map(axum::Json)
 }
 
 pub async fn activity(

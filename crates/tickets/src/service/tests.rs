@@ -22,6 +22,8 @@ use crate::dto::{
     TicketStatus, TicketUpdate,
 };
 
+mod archive;
+
 #[rstest]
 #[case(TicketStatus::Collecting, TicketStatus::Open, &[ActorKind::Reporter, ActorKind::Ai, ActorKind::System])]
 #[case(TicketStatus::Collecting, TicketStatus::Resolved, &[ActorKind::Reporter])]

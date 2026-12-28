@@ -23,6 +23,8 @@ pub struct TicketHeader {
     pub category_name: Option<String>,
     pub priority_name: Option<String>,
     pub is_urgent: bool,
+    /// Taken off the board and the list. Only for `closed`.
+    pub archived: bool,
     #[ts(type = "number")]
     pub revision: i64,
     pub created_at: Timestamp,
@@ -62,6 +64,12 @@ pub struct TicketBoard {
     pub columns: Vec<BoardColumn>,
 }
 
+/// How many tickets were archived.
+#[derive(Debug, Clone, Serialize, TS)]
+pub struct ArchivedCount {
+    pub archived: u32,
+}
+
 /// The old and the new value of a field: a string, a list of strings or null.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct FieldChange {
@@ -83,7 +91,8 @@ pub struct ActivityActor {
 pub struct TicketActivity {
     pub id: String,
     pub actor: ActivityActor,
-    /// `created`, `submitted`, `status_changed`, `fields_edited`, `details_updated` or `attachments_added`.
+    /// `created`, `submitted`, `status_changed`, `fields_edited`, `details_updated`, `attachments_added`,
+    /// `archived` or `restored`.
     pub action: String,
     /// References to taxonomy entries are shown by name.
     pub changes: Vec<FieldChange>,
