@@ -27,4 +27,5 @@ production.
 | "The AI declined" | the safety filter; `ai.refusal_fallback` lets another model try |
 
 Every message costs two calls. `ai.effort`, `ai.max_history_messages` and `ai.max_images` change the cost most.
-Screenshots and logs leave the company unless `ai.send_attachments = false`.
+Screenshots and logs leave the company unless `ai.send_attachments = false`. Text is
+[masked](../rules/B07-ai-and-knowledge.md#3-privacy-and-failure) first, screenshots are not.

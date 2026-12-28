@@ -56,6 +56,8 @@ the only exception.
   which says whether a retry can help.
 - The `driver` key of the service's config table picks the adapter. One `build()` function reads it; nothing else does.
 - Modules receive `Arc<dyn Trait>` from the composition root and never name an adapter.
+- Mask user text with `core::masking` before it goes to an external service ([B07 §3](B07-ai-and-knowledge.md#3-privacy-and-failure)).
+  Mail is exempt: it holds only our own texts, and its links must work.
 - Every trait has an adapter that needs no network, for tests and development.
 - All adapters of a trait pass the same contract tests.
 - A new service is a new adapter and a new `driver` value. If a module must change too, fix the trait first.
