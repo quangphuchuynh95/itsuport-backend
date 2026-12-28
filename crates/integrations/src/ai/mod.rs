@@ -2,6 +2,7 @@
 
 mod anthropic;
 mod fake;
+mod masked;
 
 use std::fmt::Debug;
 use std::sync::Arc;
@@ -14,6 +15,7 @@ use serde_json::Value;
 
 pub use anthropic::AnthropicProvider;
 pub use fake::FakeAi;
+pub use masked::MaskedAi;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
